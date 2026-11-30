@@ -1077,7 +1077,7 @@ async function loadAll(){
   const j=await call('load');
   const d=j.data;
   S.interns=d.interns||{};S.people=d.people||{};S.requests=d.requests||{};S.checklists=d.checklists||{};S.surgery=d.surgery||{};S.oncall=d.oncall||{};
-  S.eshift=d.eshift||{};S.firmstaff=d.firmstaff||{};S.notices=d.notices||{};S.absences=d.absences||{};S.profreq=d.profreq||{};S.logbooks=d.logbooks||{};S.rotaplan=d.rotaplan||{};S.rotaver=d.rotaver||{};S.rotadata=d.rotadata||{};S.sessions=d.sessions||{};S.inotices=d.inotices||{};S.presentN=d.presentN||{};S.board=d.board||{GS:{},SSS:{}};S.peerLeave=d.peerLeave||[];S.leaveFlags=d.leaveFlags||{};S.sheetIssues=d.sheetIssues||[];S.config=d.config||null;CFG=mergeCfg(S.config);S.holidays=d.holidays||[];S.log=d.log||[];
+  S.eshift=d.eshift||{};S.firmstaff=d.firmstaff||{};S.notices=d.notices||{};S.absences=d.absences||{};S.profreq=d.profreq||{};S.logbooks=d.logbooks||{};S.rotaplan=d.rotaplan||{};S.rotaver=d.rotaver||{};S.rotaLabel=d.rotaLabel||{};S.rotadata=d.rotadata||{};S.sessions=d.sessions||{};S.inotices=d.inotices||{};S.presentN=d.presentN||{};S.board=d.board||{GS:{},SSS:{}};S.peerLeave=d.peerLeave||[];S.leaveFlags=d.leaveFlags||{};S.sheetIssues=d.sheetIssues||[];S.config=d.config||null;CFG=mergeCfg(S.config);S.holidays=d.holidays||[];S.log=d.log||[];
   Object.keys(PLDIRTY).forEach(k=>{S.rotaplan[k]=PLDIRTY[k];});
   ME=Object.assign({},j.me);VER=j.v;SERVER_VER=j.ver||'';LOADED=true;LOADERR='';if(typeof wcOverlay==='function')wcOverlay();
   if(PREVIEW){const ok=PREVIEW.role==='intern'?S.interns[PREVIEW.internId]:S.people[PREVIEW.personId];if(!ok)PREVIEW=null;}
@@ -2508,7 +2508,7 @@ function wardLine(rota,rec,pos,date){if(date){const w=wardsAt(rota,date,rec,rec.
 function ocNav(unit,ym){
   const sel='<select class="ocsel" data-bind="ocUnit" aria-label="Rota">'+ocUnits().map(u=>'<option value="'+u+'"'+(u===unit?' selected':'')+'>'+esc(ocName(u))+'</option>').join('')+'</select>';
   const view=unit==='EMERGENCY'?'':'<div class="seg"><button class="'+(ocView(unit)==='table'?'on':'')+'" data-act="ocview" data-v="table">Table</button><button class="'+(ocView(unit)==='calendar'?'on':'')+'" data-act="ocview" data-v="calendar">Calendar</button></div>';
-  return'<div class="bar">'+sel+'<span class="mnav"><button class="btn" data-act="ocmonth" data-n="-1" aria-label="Previous month">‹</button><button class="btn mlabel" data-act="ocmonth" data-n="0" title="Back to this month">'+fmtYm(ym)+'</button><button class="btn" data-act="ocmonth" data-n="1" aria-label="Next month">›</button></span><span class="sp"></span>'+view+'<button class="btn" data-act="export-oc">Download CSV</button></div>';
+  return'<div class="bar">'+sel+'<span class="mnav"><button class="btn" data-act="ocmonth" data-n="-1" aria-label="Previous month">‹</button><button class="btn mlabel" data-act="ocmonth" data-n="0" title="Back to this month">'+fmtYm(ym)+(typeof rotaVer==='function'&&rotaVer(unit,ym)?' · '+esc(rotaVer(unit,ym)):'')+'</button><button class="btn" data-act="ocmonth" data-n="1" aria-label="Next month">›</button></span><span class="sp"></span>'+view+'<button class="btn" data-act="export-oc">Download CSV</button></div>';
 }
 function ocView(unit){UI.ocViewBy=UI.ocViewBy||{};return UI.ocViewBy[unit]||(unit==='SURGICAL'?'table':'calendar');}
 function myOnCallPanel(){
@@ -4657,7 +4657,7 @@ function plPublishModal(){
    (chk.block.length?'<div class="note bad small"><b>This draft breaks a rule and can’t be published:</b><ul>'+chk.block.slice(0,5).map(b=>'<li>'+esc((S.interns[b.i]||{}).name)+', day '+(+b.k.slice(1))+': '+esc(b.msg)+'</li>').join('')+'</ul></div>':'')+
    '<ul class="plul"><li><b>'+chg+'</b> call'+(chg===1?'':'s')+' differ from the live rota (added or removed).</li><li><b>'+names.length+'</b> intern'+(names.length===1?'':'s')+' will get a notice'+(names.length?': '+esc(names.slice(0,8).join(', '))+(names.length>8?'…':''):'')+'.</li><li>'+(short.length?'Cover is below adequate on <b>'+short.length+'</b> day'+(short.length>1?'s':'')+'.':'Cover is adequate on every day.')+'</li><li>'+chk.warn.length+' rule warning'+(chk.warn.length===1?'':'s')+'.</li><li>'+(open?'<b>'+open+'</b> note'+(open>1?'s':'')+' still open.':'No open notes.')+'</li></ul>'+
    '<p class="small muted">Publishing replaces the whole month on the live rota and saves this as a new version.</p>'+
-   '<label for="pl-vlabel">Version name</label><input type="text" id="pl-vlabel" maxlength="20" value="'+esc(plNextLabel(vs))+'"><label for="pl-vnote">Note (optional)</label><input type="text" id="pl-vnote" maxlength="300" placeholder="For example: after the swaps of the first week">'+
+   '<label for="pl-vlabel">Version (set automatically)</label><input type="text" id="pl-vlabel" maxlength="20" readonly value="'+esc(plNextLabel(vs))+'"><label for="pl-vnote">Note (optional)</label><input type="text" id="pl-vnote" maxlength="300" placeholder="For example: after the swaps of the first week">'+
    '<div class="foot"><button class="btn" data-act="close-modal">Cancel</button><button class="btn pri" data-act="pl-pubgo"'+(chk.block.length?' disabled':'')+'>Publish</button></div>',true);
 }
 Object.assign(ACT,{
@@ -6515,7 +6515,7 @@ function ocPdfHtml(unit,ym){
   if(WC.length)K=Math.max(K,Math.max(...WC));
   for(let d=1;d<=n;d++)K=Math.max(K,dayRec(unit,ym+'-'+pad(d)).ids.length);
   const ALLI=Object.keys(S.interns),sn=id=>plShort(id,ALLI)||'?',nm=id=>esc(sn(id));
-  let h='<table class="rt"><colgroup><col style="width:9mm"><col style="width:27mm">'+'<col>'.repeat(K)+'</colgroup><thead><tr><th colspan="'+(K+2)+'" class="ttl">'+esc(ocName(unit))+' Interns’ Rota - '+esc(MONTHS_LONG[+ym.slice(5,7)-1]+' '+ym.slice(0,4))+'</th></tr>';
+  let h='<table class="rt"><colgroup><col style="width:9mm"><col style="width:27mm">'+'<col>'.repeat(K)+'</colgroup><thead><tr><th colspan="'+(K+2)+'" class="ttl">'+esc(ocName(unit))+' Interns’ Rota - '+esc(MONTHS_LONG[+ym.slice(5,7)-1]+' '+ym.slice(0,4)+(rotaVer(unit,ym)?' - '+rotaVer(unit,ym):''))+'</th></tr>';
   WC.forEach(c=>{h+='<tr class="wr"><th colspan="2">Wards ('+c+' interns)</th>';let p=0;while(p<c){const t=wardsFor(unit,c,p);let span=1;while(p+span<c&&wardsFor(unit,c,p+span)===t)span++;h+='<th colspan="'+span+'">'+esc(String(t).replace(/,\s*/g,' - ')||'—')+'</th>';p+=span;}if(K>c)h+='<th colspan="'+(K-c)+'">—</th>';h+='</tr>';});
   h+='</thead><tbody>';
   for(let d=1;d<=n;d++){
@@ -6641,7 +6641,7 @@ function viewInternOncall(){
   if(unit==='EMERGENCY')return viewOncall0();
   const me=e.internId,mode=icMode(),rs=leaveRanges(me,ym);
   const sel='<select class="ocsel" data-bind="ocUnit" aria-label="Rota">'+ocUnits().map(u=>'<option value="'+u+'"'+(u===unit?' selected':'')+'>'+esc(ocName(u))+'</option>').join('')+'</select>';
-  const bar='<div class="bar">'+sel+'<span class="mnav"><button class="btn" data-act="ocmonth" data-n="-1" aria-label="Previous month">‹</button><button class="btn mlabel" data-act="ocmonth" data-n="0">'+fmtYm(ym)+'</button><button class="btn" data-act="ocmonth" data-n="1" aria-label="Next month">›</button></span><span class="sp"></span><div class="seg"><button class="'+(mode==='cal'?'on':'')+'" data-act="ic-mode" data-v="cal">Calendar</button><button class="'+(mode==='table'?'on':'')+'" data-act="ic-mode" data-v="table">Table</button></div></div>';
+  const bar='<div class="bar">'+sel+'<span class="mnav"><button class="btn" data-act="ocmonth" data-n="-1" aria-label="Previous month">‹</button><button class="btn mlabel" data-act="ocmonth" data-n="0">'+fmtYm(ym)+(rotaVer(unit,ym)?' · '+esc(rotaVer(unit,ym)):'')+'</button><button class="btn" data-act="ocmonth" data-n="1" aria-label="Next month">›</button></span><span class="sp"></span><div class="seg"><button class="'+(mode==='cal'?'on':'')+'" data-act="ic-mode" data-v="cal">Calendar</button><button class="'+(mode==='table'?'on':'')+'" data-act="ic-mode" data-v="table">Table</button></div></div>';
   const lv=rs.length?'<div class="iclv"><b>Your leave:</b> '+esc(leaveText(rs))+'</div>':'';
   if(visR(unit,ym))return head('My on-call',esc(ocName(unit)),'')+bar+'<div class="note" style="margin-top:14px"><b>Not published yet.</b> The '+esc(ocName(unit))+' rota for '+esc(fmtYm(ym))+' is still being prepared. You will get a notice when it is ready.</div>';
   UI.icSplit=true;const body=mode==='cal'?icCal(unit,ym,me):icTable(unit,ym,me);UI.icSplit=false;
@@ -6726,7 +6726,7 @@ function pdfRotaData(unit,ym){
   const wards=WC.map(c=>{const cells=[];let p=0;while(p<c){const t=wardsFor(unit,c,p);let span=1;while(p+span<c&&wardsFor(unit,c,p+span)===t)span++;cells.push({t:String(t).replace(/,\s*/g,' - ')||'-',span});p+=span;}if(K>c)cells.push({t:'-',span:K-c});return{label:'Wards ('+c+' interns)',cells};});
   const days=[];for(let d=1;d<=n;d++){const date=ym+'-'+pad(d),rec=dayRec(unit,date),hol=holidayOf(date);days.push({n:d,wd:DAYSFULL[dow(date)],wk:isWkDay(date),hol:hol?(hol.label||'Holiday'):'',names:Array.from({length:K},(_,p)=>rec.ids[p]?sn(rec.ids[p]):'')});}
   const notes=sur?['All interns on-call must be in the hospital from 7am until 10pm.','Sick-leaves during on calls are only accepted from the emergency department in SMC.','All interns are expected to cover emergency and must attend once called for help.']:[];
-  return{title:ocName(unit)+' Interns’ Rota - '+MONTHS_LONG[+ym.slice(5,7)-1]+' '+ym.slice(0,4),K,wards,days,notes};
+  return{title:ocName(unit)+' Interns’ Rota - '+MONTHS_LONG[+ym.slice(5,7)-1]+' '+ym.slice(0,4)+(rotaVer(unit,ym)?' - '+rotaVer(unit,ym):''),K,wards,days,notes};
 }
 function pdfDrawRota(pdf,D){
   const m=8*PDF_MM,x0=m,y0=m,w=pdf.W-2*m,h=pdf.H-2*m,rows=1+D.wards.length+D.days.length+D.notes.length,rh=Math.floor((h-1)/rows*100)/100;
@@ -6779,13 +6779,94 @@ function pdfExport(){
   const unit=UI.ocUnit,ym=UI.ocYm||ymOf(todayStr()),pdf=pdfNew();
   pdfDrawRota(pdf,pdfRotaData(unit,ym));
   if(unit==='SURGICAL')saHalves(ym).forEach(hf=>pdfDrawAlloc(pdf,ym,hf));
-  const vk='pdfver_'+unit+'_'+ym;let vn=0;try{vn=+(localStorage.getItem(vk)||-1)+1;localStorage.setItem(vk,String(vn));}catch(e){vn=0;}
-  const nm=(unit==='SURGICAL'?'Surgery':ocName(unit))+' - '+MONTHS_LONG[+ym.slice(5)-1]+' '+ym.slice(0,4)+' - v1.'+vn;
+  const vr=rotaVer(unit,ym),nm=(unit==='SURGICAL'?'Surgery':ocName(unit))+' - '+MONTHS_LONG[+ym.slice(5)-1]+' '+ym.slice(0,4)+(vr?' - '+vr:'');
   pdfSave(pdf.build(),nm+'.pdf');
   toast('PDF saved to your downloads.');
 }
 ACT['oc-pdf']=()=>pdfExport();
 document.addEventListener('change',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.pn&&!(t.closest&&t.closest('#modal'))){const M=pdfManual(),v=t.value.trim();if(v)M[t.dataset.pn]=v;else delete M[t.dataset.pn];pdfManualSave(M);}});
+
+/* the rota version is the name of the latest publish for the month (Surgical); each publish after a draft moves it on */
+function rotaVer(unit,ym){if(unit!=='SURGICAL')return'';const v=plVers(ym);return v.length?v[v.length-1].label:((S.rotaLabel||{})[ym]||'');}
+
+/* ----- Excel export: a small .xlsx writer (zip without compression) ----- */
+const XL={crcT:null};
+function xlCrc(u){if(!XL.crcT){XL.crcT=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;XL.crcT[n]=c>>>0;}}let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=XL.crcT[(c^u[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0;}
+function xlZip(files){
+  const enc=new TextEncoder(),parts=[],cen=[];let off=0;
+  const w16=(a,v)=>a.push(v&255,(v>>8)&255),w32=(a,v)=>a.push(v&255,(v>>8)&255,(v>>16)&255,(v>>>24)&255);
+  files.forEach(f=>{
+    const nm=enc.encode(f.name),d=enc.encode(f.data),crc=xlCrc(d),h=[];
+    w32(h,0x04034b50);w16(h,20);w16(h,0x0800);w16(h,0);w16(h,0);w16(h,0x21);w32(h,crc);w32(h,d.length);w32(h,d.length);w16(h,nm.length);w16(h,0);
+    parts.push(new Uint8Array(h),nm,d);
+    const c=[];w32(c,0x02014b50);w16(c,20);w16(c,20);w16(c,0x0800);w16(c,0);w16(c,0);w16(c,0x21);w32(c,crc);w32(c,d.length);w32(c,d.length);w16(c,nm.length);w16(c,0);w16(c,0);w16(c,0);w16(c,0);w32(c,0);w32(c,off);
+    cen.push(new Uint8Array(c),nm);off+=h.length+nm.length+d.length;
+  });
+  let cl=0;cen.forEach(x=>cl+=x.length);
+  const e=[];w32(e,0x06054b50);w16(e,0);w16(e,0);w16(e,files.length);w16(e,files.length);w32(e,cl);w32(e,off);w16(e,0);
+  const all=parts.concat(cen,[new Uint8Array(e)]);let len=0;all.forEach(x=>len+=x.length);
+  const out=new Uint8Array(len);let p=0;all.forEach(x=>{out.set(x,p);p+=x.length;});return out;
+}
+const xlEsc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'');
+const xlCol=i=>{let s='';i++;while(i>0){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=Math.floor((i-1)/26);}return s;};
+/* style ids: 0 plain, 1 header (bold, grey, border, centre), 2 cell (border, centre), 3 weekend cell, 4 bold left grey, 5 cell left, 6 note (left, no border), 7 firm band (bold, light grey, left) */
+const XL_STYLES='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFC9C9C9"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9D9D9"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE4E4E4"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FF000000"/></left><right style="thin"><color rgb="FF000000"/></right><top style="thin"><color rgb="FF000000"/></top><bottom style="thin"><color rgb="FF000000"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="8"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="0" fontId="0" fillId="3" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf><xf numFmtId="0" fontId="1" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf></cellXfs></styleSheet>';
+/* a sheet is {name, widths:[chars], rows:[{cells:[[text,style,span]], h}]} */
+function xlSheetXml(sh){
+  const merges=[];let x='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0" showGridLines="0"/></sheetViews><sheetFormatPr defaultRowHeight="18"/><cols>'+sh.widths.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join('')+'</cols><sheetData>';
+  sh.rows.forEach((r,ri)=>{
+    x+='<row r="'+(ri+1)+'" ht="'+(r.h||18)+'" customHeight="1">';let ci=0;
+    r.cells.forEach(c=>{const t=c[0],st=c[1]||0,sp=c[2]||1;
+      for(let k=0;k<sp;k++){const ref=xlCol(ci+k)+(ri+1);x+=(k===0&&t!==''&&t!=null)?'<c r="'+ref+'" s="'+st+'" t="inlineStr"><is><t xml:space="preserve">'+xlEsc(t)+'</t></is></c>':'<c r="'+ref+'" s="'+st+'"/>';}
+      if(sp>1)merges.push(xlCol(ci)+(ri+1)+':'+xlCol(ci+sp-1)+(ri+1));ci+=sp;});
+    x+='</row>';
+  });
+  x+='</sheetData>'+(merges.length?'<mergeCells count="'+merges.length+'">'+merges.map(m=>'<mergeCell ref="'+m+'"/>').join('')+'</mergeCells>':'')+'<pageMargins left="0.3" right="0.3" top="0.3" bottom="0.3" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="portrait" fitToHeight="1" fitToWidth="1"/></worksheet>';
+  return x.replace('<sheetViews>','<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews>');
+}
+function xlBuild(sheets){
+  const ct='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'+sheets.map((s,i)=>'<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('')+'</Types>';
+  const rels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>';
+  const wb='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'+sheets.map((s,i)=>'<sheet name="'+xlEsc(s.name)+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join('')+'</sheets></workbook>';
+  const wr='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+sheets.map((s,i)=>'<Relationship Id="rId'+(i+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>').join('')+'<Relationship Id="rId'+(sheets.length+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
+  const files=[{name:'[Content_Types].xml',data:ct},{name:'_rels/.rels',data:rels},{name:'xl/workbook.xml',data:wb},{name:'xl/_rels/workbook.xml.rels',data:wr},{name:'xl/styles.xml',data:XL_STYLES}].concat(sheets.map((s,i)=>({name:'xl/worksheets/sheet'+(i+1)+'.xml',data:xlSheetXml(s)})));
+  return xlZip(files);
+}
+function xlRotaSheet(unit,ym){
+  const D=pdfRotaData(unit,ym),K=D.K,rows=[];
+  rows.push({h:24,cells:[[D.title,1,K+2]]});
+  D.wards.forEach(r=>{const cells=[[r.label,4,2]];r.cells.forEach(c=>cells.push([c.t,1,c.span]));rows.push({cells});});
+  D.days.forEach(d=>{const st=d.wk?3:2,cells=[[String(d.n),st],[d.wd+(d.hol?' ('+d.hol+')':''),st]];d.names.forEach(t=>cells.push([t,st]));rows.push({cells});});
+  D.notes.forEach(t=>rows.push({cells:[['- '+t,6,K+2]]}));
+  return{name:'Rota',widths:[6,22].concat(Array(K).fill(22)),rows};
+}
+function xlAllocSheet(ym,hf){
+  const r=pdfRows(ym,hf),rows=[],span=5;
+  rows.push({h:22,cells:[[saTitle(ym,hf),1,span]]});
+  rows.push({cells:[['General Surgery',1,span]]});
+  const hdr=last=>rows.push({cells:['No.','Name','Notes','Tel',last].map(t=>[t,1])});
+  hdr('Firm');
+  [1,2,3,4].forEach(f=>{rows.push({cells:[['Firm '+f,7,span]]});(r.gs[f]||[]).forEach((x,i)=>rows.push({cells:[[String(i+1),2],[x.it.name+(x.neuro?' #':''),5],[x.note,5],[x.it.phone||'',2],[String(f),2]]}));});
+  rows.push({cells:[['Sub-specialties',1,span]]});hdr('Unit');
+  r.sub.forEach((x,i)=>rows.push({cells:[[String(i+1),2],[x.it.name+(x.neuro?' #':''),5],[x.note,5],[x.it.phone||'',2],[String(x.unit),2]]}));
+  rows.push({cells:[['#  Neurosurgery: not counted for surgical on-call.',4,span]]});
+  return{name:'Allocation '+(hf===1||hf==='1'||hf===saHalves(ym)[0]?'1st half':'2nd half'),widths:[6,34,40,14,20],rows};
+}
+function xlsxExport(){
+  const unit=UI.ocUnit,ym=UI.ocYm||ymOf(todayStr()),sheets=[xlRotaSheet(unit,ym)];
+  if(unit==='SURGICAL')saHalves(ym).forEach((hf,i)=>{const s=xlAllocSheet(ym,hf);s.name='Allocation '+(i===0?'1st half':'2nd half');sheets.push(s);});
+  const vr=rotaVer(unit,ym),nm=(unit==='SURGICAL'?'Surgery':ocName(unit))+' - '+MONTHS_LONG[+ym.slice(5)-1]+' '+ym.slice(0,4)+(vr?' - '+vr:'');
+  const b=new Blob([xlBuild(sheets)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),a=document.createElement('a');
+  a.href=URL.createObjectURL(b);a.download=nm+'.xlsx';document.body.appendChild(a);a.click();setTimeout(()=>{a.remove();URL.revokeObjectURL(a.href);},1500);
+  toast('Excel file saved to your downloads.');
+}
+ACT['oc-xlsx']=()=>xlsxExport();
+function ocXlsxBtn(){
+  if(UI.route!=='oncall'||UI.ocUnit==='EMERGENCY'||!UI.ocUnit||ME.role==='intern')return;
+  const csv=document.querySelector('[data-act="export-oc"]');
+  if(csv&&!document.querySelector('[data-act="oc-xlsx"]')){const b=document.createElement('button');b.className='btn';b.dataset.act='oc-xlsx';b.textContent='Export Excel';csv.parentNode.insertBefore(b,csv);}
+}
+try{new MutationObserver(ocXlsxBtn).observe(document.getElementById('root')||document.body,{childList:true,subtree:true});}catch(e){}
 
 /*V45-JS-END*/
 init();
