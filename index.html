@@ -629,6 +629,7 @@ const DEFAULT_CFG={
   min:{MED:0,MSS:0,GS:0,SSS:0,PED:0,OBG:0,ELE:0,EM:0},
   medSubs:['Cardiology','Hematology & Oncology','SCD','Nephrology','Neurology'],
   medUnits:['Pulmonology','General medicine'],
+  shortNames:['Cardiology=Cardio', 'Nephrology=Neph', 'Hematology/Oncology=Hem/Onc','Hematology=Hem', 'Neurology=Neuro', 'Sickle cell disease=SCD', 'Urology=Uro', 'Plastic surgery=Plastic', 'Vascular surgery=Vasc', 'Pediatric surgery=Ped surg', 'Pathology=Path', 'Dermatology=Derm', 'ENT=ENT', 'Anesthesia=Anes', 'Radiology=Rad', 'Psychiatry=Psych', 'Family medicine=FM', 'Ophthalmology=Ophth'],
   healthCenters:['NBB Arad', 'Muharraq', 'NBB Dair', 'BBK (Hidd)', 'Halat Bu Maher', 'Shaikh Salman', 'Naim', 'Ibn Sina', 'Al Hoora', 'Bilad Al Qadeem', 'Jidhafs', 'Shaikh Sabah Al Salem', 'Isa Town', 'Sitra', 'Ahmed Ali Kanoo', "A'ali", 'Shaikh Jaber Al Ahmed Al Sabah', 'Kuwait', 'Hamad Town', 'Mohammed Jassim Kanoo', 'Al Budaiya', 'Budaiya Coastal Clinic', 'Al Zallaq', 'Yousif Abdul Rahman Engineer', 'Hamad Kanoo', 'East Riffa', 'Jaw and Asker Clinic', 'Khalifa Town', 'Shaikh Abdulla bin Khalid Al Khalifa'],
   surgSpecs:['Neurosurgery','Pediatric surgery','Urology','Vascular surgery','Plastic surgery'],
   electives:['Anesthesia','Radiology','Dermatology','Psychiatry','ENT','Ophthalmology','Family medicine','Pathology'],
@@ -1059,7 +1060,7 @@ function cleanMobile(raw){
   return{phone:pick,flag:pick?'Not an 8-digit number, please check':'No number'};
 }
 
-const APP_VERSION='4.17';
+const APP_VERSION='4.19';
 
 /* the groups a part-time intern rotates with (one row per group in the sheet) */
 function groupsOf(it){
@@ -1101,7 +1102,8 @@ async function loadAll(){
   S.interns=d.interns||{};S.people=d.people||{};S.requests=d.requests||{};S.checklists=d.checklists||{};S.surgery=d.surgery||{};S.oncall=d.oncall||{};
   S.eshift=d.eshift||{};S.firmstaff=d.firmstaff||{};S.notices=d.notices||{};S.absences=d.absences||{};S.profreq=d.profreq||{};S.logbooks=d.logbooks||{};S.rotaplan=d.rotaplan||{};S.rotaver=d.rotaver||{};S.rotaLabel=d.rotaLabel||{};S.rotadata=d.rotadata||{};S.sessions=d.sessions||{};S.inotices=d.inotices||{};S.presentN=d.presentN||{};S.board=d.board||{GS:{},SSS:{}};S.peerLeave=d.peerLeave||[];S.leaveFlags=d.leaveFlags||{};S.sheetIssues=d.sheetIssues||[];S.config=d.config||null;CFG=mergeCfg(S.config);S.holidays=d.holidays||[];S.holRules=d.holRules||[];S.log=d.log||[];
   Object.keys(PLDIRTY).forEach(k=>{S.rotaplan[k]=PLDIRTY[k];});
-  ME=Object.assign({},j.me);VER=j.v;SERVER_VER=j.ver||'';LOADED=true;LOADERR='';if(typeof wcOverlay==='function')wcOverlay();
+  ME=Object.assign({},j.me);VER=j.v;SERVER_VER=j.ver||'';LOADED=true;LOADERR='';if(typeof wcOverlay==='function')wcOverlay();if(typeof holOverlay==='function')holOverlay();
+  if(!PREVIEW&&ME&&ME.role==='training'&&!UI._pvTried){UI._pvTried=1;try{const q=JSON.parse(localStorage.getItem('smc_pv_'+(ME.staffId||ME.name||'t'))||'null');if(q)PREVIEW=q;}catch(e){}}
   if(PREVIEW){const ok=PREVIEW.role==='intern'?S.interns[PREVIEW.internId]:S.people[PREVIEW.personId];if(!ok)PREVIEW=null;}
   scheduleRender();
 }
@@ -3030,6 +3032,7 @@ function shownInterns(){
 }
 function setPreview(v){
   if(!v)PREVIEW=null;else{const id=v.slice(2);PREVIEW=v[0]==='i'?{role:'intern',internId:id}:{role:'coordinator',personId:id};}
+  try{if(ME&&ME.role==='training'){const k='smc_pv_'+(ME.staffId||ME.name||'t');if(PREVIEW)localStorage.setItem(k,JSON.stringify(PREVIEW));else localStorage.removeItem(k);}}catch(e){}
   UI.ocUnit=null;UI.ocDay=null;UI.chkSet=false;UI.reqF='open';UI.reqT='';
   if(location.hash)location.hash='';
 }
@@ -3218,7 +3221,7 @@ document.addEventListener('change',ev=>{
   if(t.id==='sw-peer')fillSwapDates();
 });
 document.addEventListener('click',ev=>{
-  if(UI.pmenu&&!ev.target.closest('.pmenu')&&!ev.target.closest('.pbtn')){UI.pmenu=false;scheduleRender();}
+  if(UI.pmenu&&!ev.target.closest('.pmenu')&&!ev.target.closest('.pbtn')&&!ev.target.closest('.swho')){UI.pmenu=false;scheduleRender();}
 });
 window.addEventListener('hashchange',()=>{UI.more=false;UI.pmenu=false;});
 /*V45-JS-START*/
@@ -3320,7 +3323,7 @@ function meBox(){
 /* ---------- navigation ---------- */
 function navItemsBase(){
   const e=E(),dec=myDecisions().length;
-  const myRot=(isDualMe()&&(ME.units||[]).length&&!PREVIEW)?[{r:'myrot',t:'My rotation',g:'Home'}]:[];
+  const myRot=[];
   if(e.role==='training')return[
     {r:'overview',t:'Overview',g:'Home'}].concat(myRot,[{r:'rotations',t:'Rotations',g:'Plan'},{r:'oncall',t:'On-call',g:'Plan'},{r:'surgery',t:'Allocation',g:'Plan',alt:x=>x==='medalloc'},{r:'planner',t:'Rota planner',g:'Plan'},
     {r:'interns',t:'Interns',g:'People',alt:x=>x.startsWith('intern-')},{r:'coordinators',t:'Coordinators',g:'People',alt:x=>x.startsWith('person-')},
@@ -3948,7 +3951,7 @@ function expandPE(){
   PE.plan.forEach(e=>{const more=e.more;const x=Object.assign({},e);delete x.more;out.push(x);(more||[]).forEach(p=>out.push(Object.assign({ym:e.ym},p)));});
   PE.plan=out;
 }
-function paintPartPE(){
+function paintPartPEBase(){
   const it=S.interns[PE.id];expandPE();
   const seen={};
   const rows=PE.plan.map((e,i)=>{
@@ -3986,6 +3989,19 @@ document.addEventListener('change',ev=>{const t=ev.target;if(!t||!t.dataset||t.d
 /* ===================== version 4.7 additions ===================== */
 /* ---------- change log (Training, Setup page) ---------- */
 const CHANGELOG=[
+ {v:'4.19',t:'Sheet-style Rotations, AMH and INH, saved holidays',items:[
+  'Rotations has a Sheet view (now the default): compact rows grouped under yellow group bands, Sheet wording and colors, short choice names such as S.S (Uro) and M.S (Neph), one framed column for the current month, edit pencil at the end of each row. Intern grid and Capacity are still there.',
+  'Setup, Lists: Short names list for the Rotations sheet.',
+  'AMH and INH interns: in Edit months, a Preset per month. AMH: Medical subspecialty, or Surgical subspecialty with Ophthalmology from the 23rd. INH: Medicine unit, or Family medicine (with a health center) and Psychiatry, with the halves switchable. Empty months read AMH rotation or INH rotation.',
+  'Allocation: visiting interns are shown as Pre-assigned by their hospital. Only Training can change them.',
+  'Setup, Calendar: holiday and compensation changes stay on the page until you press Save holidays.'
+ ]},
+ {v:'4.18',t:'Compact menu, Logbooks views, tidy holidays',items:[
+  'Training menu is compact: no group headings, thin dividers, Rotations and Rota planner share one page with tabs, Interns and Coordinators share People.',
+  'Tap your name at the bottom of the menu for theme, View the app as and Sign out. The View as choice is remembered after a reload. The My rotation page is gone for Training: view as a coordinator instead.',
+  'Logbooks: Interns view and By speciality view, search by intern name, and clickable status filters with a Clear filter button.',
+  'Setup, Calendar: holidays and compensation days now sit in tidy rows.'
+ ]},
  {v:'4.17',t:'Surgical fix, holidays preset, health centers',items:[
   'Fix: an Orthopedics or Neurosurgery second half in a Surgical subspecialty month is no longer lost when the Sheet is re-read.',
   'App name is now SMC Internship; the “Rotations and on-call” line under it is removed.',
@@ -6000,7 +6016,7 @@ function alElBlock(list){
 function alBlockCount(rs){const v=rs.filter(r=>r.vis).length;return rs.length+(rs.length===1?' intern':' interns')+(v?' · '+v+' visiting':'');}
 function alRow(r,ym,h,edit,n){
   const it=r.it,opts=alOptions(r),tag=(r.vis?'<span class="alvis">'+esc(affilOf(it))+'</span>':'')+(r.ele?'<span class="alvis" title="'+esc(r.eleSub)+'">Elective'+(r.eleSub?': '+esc(r.eleSub):'')+'</span>':''),dr=r.partial?'<span class="alday">days '+Math.max(r.from,h.a)+'–'+Math.min(r.to,h.b)+'</span>':'';
-  const note=saNote(it,ym,h),sel=edit&&r.single?'<select data-alsel="'+it.id+'" aria-label="Placement for '+esc(it.name)+'">'+opts+'</select>':'<span class="small">'+esc(alValLabel(r.val))+'</span>';
+  const note=saNote(it,ym,h),sel=edit&&r.single&&(isTr()||!r.vis)?'<select data-alsel="'+it.id+'" aria-label="Placement for '+esc(it.name)+'">'+opts+'</select>':'<span class="small">'+esc(alValLabel(r.val))+'</span>';
   return'<tr'+(edit&&r.single?' draggable="true"':'')+' data-alrow="'+it.id+'"><td class="no">'+n+'</td><td><b>'+internLink(it.id)+'</b> '+tag+' '+dr+'</td><td>'+(note?'<span class="alnote">'+esc(note)+'</span>':'')+(edit?'<input type="text" class="alpn" data-pn="'+pdfKey(ym,h,it.id)+'" value="'+esc((pdfManual()[pdfKey(ym,h,it.id)]||''))+'" placeholder="Add note for PDF" aria-label="Note for the PDF, '+esc(it.name)+'">':(note?'':'<span class="muted">—</span>'))+'</td><td class="tel">'+esc(it.phone||'')+'</td><td>'+sel+'</td><td>'+(edit?'<button class="spl" data-act="al-split" data-id="'+it.id+'">Split</button>':'')+'</td></tr>';
 }
 function alOptions(r){
@@ -7030,7 +7046,7 @@ function holExpandBase(manual,rules){
   return Object.values(out).sort((a,b)=>a.d<b.d?-1:1);
 }
 function holManual(){return S.holidays.filter(h=>!h.rule&&!h.comp);}
-async function saveHolidays(list,rules){return qwrite('holidays/main',async()=>{try{
+async function saveHolidaysNow(list,rules){return qwrite('holidays/main',async()=>{try{
   if(rules)S.holRules=rules;
   const man=(list||holManual()).filter(h=>!h.rule&&!h.comp);
   S.holidays=holExpand(man,S.holRules||[]);scheduleRender();
@@ -7050,11 +7066,11 @@ function holPanel(){
   const years=[...new Set(isl.map(r=>r.hy))].sort();
   const row=r=>{
     const ax=r.ax?'about '+fmtDateY(r.ax):'';
-    const tag=!r.from?'<span class="tag bad">Needs dates</span>':(r.status==='confirmed'?'<span class="tag ok">Confirmed</span>':'<span class="tag warn">Tentative, not confirmed</span>');
-    return'<li style="flex-wrap:wrap;gap:6px"><span style="min-width:150px"><b>'+esc(r.label)+'</b> '+tag+'<div class="small muted">'+esc(ax)+'</div></span>'+
-     '<span class="row" style="gap:6px;align-items:center"><input type="date" id="hi-from-'+r.id+'" value="'+esc(r.from||'')+'" aria-label="First day"> to <input type="date" id="hi-to-'+r.id+'" value="'+esc(r.to||'')+'" aria-label="Last day">'+
+    const tag=!r.from?'<span class="tag bad">Needs dates</span>':(r.status==='confirmed'?'<span class="tag ok">Confirmed</span>':'<span class="tag warn">Tentative</span>');
+    return'<div class="hg"><div class="hn"><b>'+esc(r.label)+'</b> '+tag+'<div class="small muted">'+esc(ax)+'</div></div>'+
+     '<input type="date" id="hi-from-'+r.id+'" value="'+esc(r.from||'')+'" aria-label="First day"><input type="date" id="hi-to-'+r.id+'" value="'+esc(r.to||'')+'" aria-label="Last day">'+
      '<select id="hi-st-'+r.id+'" aria-label="Status"><option value="tentative"'+(r.status!=='confirmed'?' selected':'')+'>Tentative</option><option value="confirmed"'+(r.status==='confirmed'?' selected':'')+'>Confirmed</option></select>'+
-     '<button class="btn sm pri" data-act="hol-isl-save" data-id="'+r.id+'">Save</button><button class="btn sm" data-act="hol-rule-del" data-id="'+r.id+'">Remove</button></span></li>';};
+     '<span class="hb"><button class="btn sm pri" data-act="hol-isl-save" data-id="'+r.id+'">Save</button><button class="btn sm" data-act="hol-rule-del" data-id="'+r.id+'" aria-label="Remove">×</button></span></div>';};
   const others=holManual().filter(h=>!h.sample||true);
   return'<section class="panel"><h2>National holidays</h2>'+
    (need.length?'<div class="note warn small"><b>'+need.length+' Islamic '+(need.length===1?'holiday needs':'holidays need')+' dates:</b> '+need.slice(0,6).map(r=>esc(r.label)+' '+r.hy+' AH').join(', ')+'</div>':'')+
@@ -7062,7 +7078,7 @@ function holPanel(){
    '<h3 style="margin:14px 0 6px">Fixed dates (repeat every year)</h3><ul class="list">'+fx.map(r=>'<li><span>'+r.dd+' '+HOL_MON[r.m-1]+' · '+esc(r.label)+'</span><button class="btn sm" data-act="hol-rule-del" data-id="'+r.id+'">Remove</button></li>').join('')+'</ul>'+
    '<div class="row" style="gap:6px;margin-top:8px;align-items:end"><div><label for="hf-d">Day</label><input type="number" min="1" max="31" id="hf-d" style="width:70px"></div><div><label for="hf-m">Month</label><select id="hf-m">'+HOL_MON.map((m,i)=>'<option value="'+(i+1)+'">'+m+'</option>').join('')+'</select></div><div style="flex:1"><label for="hf-n">Name</label><input type="text" id="hf-n"></div><button class="btn sm pri" data-act="hol-fx-add">Add</button></div>'+
    '<div class="row" style="margin-top:10px"><button class="btn sm" data-act="hol-restore">Restore standard holidays</button><span class="small muted">Adds any standard holiday that is missing. Nothing you already set is changed.</span></div>'+'<h3 style="margin:18px 0 6px">Islamic holidays (Hijri year)</h3><p class="hint" style="margin-top:0">Set the Gregorian first and last day. A holiday can last several days. Save as Tentative until the date is announced, then Confirmed.</p>'+
-   years.map(y=>'<h4 style="margin:10px 0 4px">'+y+' AH</h4><ul class="list">'+isl.filter(r=>r.hy===y).map(row).join('')+'</ul>').join('')+
+   '<div class="hg hh"><span>Holiday</span><span>First day</span><span>Last day</span><span>Status</span><span></span></div>'+years.map(y=>'<h4 class="hy">'+y+' AH</h4>'+isl.filter(r=>r.hy===y).sort((a,c)=>(a.from||a.ax||'')<(c.from||c.ax||'')?-1:1).map(row).join('')).join('')+
    '<div class="row" style="gap:6px;margin-top:8px;align-items:end"><div><label for="hi-y">Hijri year</label><input type="number" id="hi-y" min="1440" max="1500" value="'+(years.length?years[years.length-1]+1:1450)+'" style="width:90px"></div><div style="flex:1"><label for="hi-n">Name</label><input type="text" id="hi-n"></div><button class="btn sm pri" data-act="hol-isl-add">Add</button></div>'+
    '<h3 style="margin:18px 0 6px">Other flagged days</h3>'+(others.length?'<ul class="list">'+others.map(h=>'<li><span>'+fmtDateY(h.d)+' '+esc(h.label||'')+'</span><button class="btn sm" data-act="hol-del-setup" data-d="'+h.d+'">Remove</button></li>').join('')+'</ul>':'<p class="muted small" style="margin:0">None. Flag single days from the on-call calendar.</p>')+
    '<h2 style="margin-top:20px">Who can sign in</h2>';
@@ -7402,7 +7418,7 @@ function rtTable(rows,ym,extraLabel){
     return'<tr><td class="no">'+(i+1)+'</td><td><b>'+internLink(r.it.id)+'</b>'+(r.ele?' <span class="tag mute">Elective</span>':'')+(isVisitor(r.it)?' <span class="tag mute">'+esc(affilOf(r.it))+'</span>':'')+(sp?' <span class="small" style="color:var(--mut,#667)">'+esc(sp)+'</span>':'')+'</td><td class="small">'+esc(lvt)+(r.ele&&r.sub?(lvt?' · ':'')+esc(r.sub):'')+'</td><td class="tel">'+esc(r.it.phone||'')+'</td>'+(extraLabel?'<td>'+esc(r.sub||'')+'</td>':'')+'</tr>';}).join('')+'</tbody></table></div>';
 }
 function viewRotations(){
-  if(E().role!=='coordinator')return viewRotationsBase();
+  if(E().role!=='coordinator')return viewRotationsSheetOrBase();
   const ym=UI.rtYm||(UI.rtYm=ymOf(todayStr())),units=myUnits();
   const nav='<span class="mnav"><button class="btn" data-act="rt-month" data-n="-1" aria-label="Previous month">‹</button><button class="btn mlabel" data-act="rt-month" data-n="0" title="Back to this month">'+fmtYm(ym)+'</button><button class="btn" data-act="rt-month" data-n="1" aria-label="Next month">›</button></span>';
   const med=units.some(u=>['MED','MSS'].includes(u)),others=units.filter(u=>!['MED','MSS'].includes(u)&&!SURG_UNITS.includes(u));
@@ -7426,7 +7442,7 @@ function maRows(ym,h,unit){
   Object.values(S.interns).forEach(it=>{
     const e=entryAt(it,ym);if(!e)return;const single=entryParts(e).length===1;
     rtParts(it,ym,unit).forEach((x,i)=>{if(x.to<h.a||x.from>h.b)return;
-      let sub=x.p.sub||'';if(unit==='MED'&&sub&&!list.includes(sub))sub='';
+      let sub=x.p.sub||'';if(unit==='MED'&&sub&&!list.includes(sub)&&!isVisitor(it))sub='';
       out.push({it,sub,from:x.from,to:x.to,partial:x.from>h.a||x.to<h.b,single,idx:entryParts(e).indexOf(x.p),unit});});
   });
   return out.sort((a,b)=>a.it.name.localeCompare(b.it.name));
@@ -7451,10 +7467,10 @@ function maTable(title,rows,ym,h,edit,red,unit){
 }
 function maPart(unit,heading,ym,h,edit){
   const rows=maRows(ym,h,unit);
-  const subs=MA_LIST(unit).slice();if(unit!=='MED')rows.forEach(r=>{if(r.sub&&!subs.includes(r.sub))subs.push(r.sub);});
-  const na=rows.filter(r=>!r.sub);
+  const subs=MA_LIST(unit).slice();rows.forEach(r=>{if(r.sub&&!subs.includes(r.sub)&&(unit!=='MED'||isVisitor(r.it)))subs.push(r.sub);});
+  const na=rows.filter(r=>!r.sub&&!isVisitor(r.it)),pre=rows.filter(r=>!r.sub&&isVisitor(r.it));
   return'<h2 style="margin:18px 0 6px">'+esc(heading)+' <span class="cnt small muted">'+plural(rows.length,'intern')+'</span></h2>'+
-   (rows.length?(na.length?maTable('Not assigned',na,ym,h,edit,true,unit):'')+subs.map(sp=>maTable(sp,rows.filter(r=>r.sub===sp),ym,h,edit,false,unit)).join(''):'<p class="muted" style="margin:0 0 10px">Nobody in this half.</p>');
+   (rows.length?(na.length?maTable('Not assigned',na,ym,h,edit,true,unit):'')+(pre.length?maTable('Pre-assigned by their hospital',pre,ym,h,edit&&isTr(),false,unit):'')+subs.map(sp=>{const rs=rows.filter(r=>r.sub===sp);let t=maTable(sp,rs,ym,h,edit,false,unit);if(!isTr())rs.filter(r=>isVisitor(r.it)).forEach(r=>{t=t.split('data-masel="'+r.it.id+'"').join('disabled data-masel="'+r.it.id+'"');});return t;}).join(''):'<p class="muted" style="margin:0 0 10px">Nobody in this half.</p>');
 }
 function alTabs(active){
   const tr=isTr(),s=canSurgView(),m=canMed();if(!(s&&m))return'';
@@ -7625,7 +7641,7 @@ function setSecHtml(k){
   }
   if(k==='calendar'){
     const hp=holPanel().replace('<h2 style="margin-top:20px">Who can sign in</h2>','')+'</section>';
-    return'<section class="panel"><h2>Weekend days</h2><div>'+DAYS.map((d,i)=>'<label class="inline"><input type="checkbox" name="cf-wk" value="'+i+'"'+(c.weekendDays.includes(i)?' checked':'')+'>'+d+'</label>').join('')+'</div><p class="hint">Holidays below save as soon as you change them. They do not need “Save setup”.</p></section>'+(typeof compPanel==='function'?compPanel():'')+'<div style="margin-top:14px">'+hp+'</div>';
+    return'<section class="panel"><h2>Weekend days</h2><div>'+DAYS.map((d,i)=>'<label class="inline"><input type="checkbox" name="cf-wk" value="'+i+'"'+(c.weekendDays.includes(i)?' checked':'')+'>'+d+'</label>').join('')+'</div><p class="hint">Holiday changes below stay on this page until you press “Save holidays” at the top. They do not need “Save setup”.</p></section>'+(typeof compPanel==='function'?compPanel():'')+'<div style="margin-top:14px">'+hp+'</div>';
   }
   if(k==='leave')return'<section class="panel"><h2>Allowances <span class="muted small">· calendar days</span></h2>'+
     setNum('cf-sick','Sick leave','' +c.sickDays,'Extra days count as emergency.')+setNum('cf-emerg','Emergency leave',c.emergencyDays,'Extra days count as annual.')+setNum('cf-annual','Annual leave',c.annualDays,'More than this needs Training approval.')+'</section>'+
@@ -7634,7 +7650,7 @@ function setSecHtml(k){
     '<section class="panel" style="margin-top:14px"><h2>Warnings <span class="muted small">· allowed with a warning</span></h2>'+setNum('cf-wmax','Weekend and holiday days in a month',c.wkMonthWarn)+setNum('cf-whmax','Weekend and holiday days in each half',c.wkHalfWarn)+'</section>'+
     '<section class="panel" style="margin-top:14px"><h2>Planning</h2>'+setNum('cf-need','Interns needed per day',c.defaultNeed,'Suggested when planning.')+setNum('cf-half','Last day of the first half',halfDay(ymOf(todayStr())),'Used for surgical splits and General surgery halves.')+
     '<h3 style="margin:14px 0 4px;font-size:15px">Surgical wards by position</h3><p class="hint" style="margin-top:0">One line per position, first position first. Used for 2, 3 and 4 interns on a day.</p>'+['2','3','4'].map(n=>'<label for="cf-w'+n+'">'+n+' interns</label><textarea id="cf-w'+n+'" rows="'+n+'">'+esc(((c.wards||{})[n]||[]).join('\n'))+'</textarea>').join('')+'</section>';
-  if(k==='lists')return'<section class="panel"><h2>Health centers</h2>'+leEditor('cf-hc',c.healthCenters||[],'Government health centers (Ministry of Health, Bahrain) used for the Family medicine half of the INH rotation. Please check the list.')+'</section><section class="panel"><h2>Medicine units</h2>'+leEditor('cf-mu',c.medUnits||[],'Interns on Medicine are placed in one of these. Removing a unit moves its interns to Not assigned.')+'</section>'+
+  if(k==='lists')return'<section class="panel"><h2>Short names for the Rotations sheet</h2>'+leEditor('cf-sn',c.shortNames||[],'One per line as Full name=Short name, for example Cardiology=Cardio. The full name shows when you hover over a cell.')+'</section><section class="panel"><h2>Health centers</h2>'+leEditor('cf-hc',c.healthCenters||[],'Government health centers (Ministry of Health, Bahrain) used for the Family medicine half of the INH rotation. Please check the list.')+'</section><section class="panel"><h2>Medicine units</h2>'+leEditor('cf-mu',c.medUnits||[],'Interns on Medicine are placed in one of these. Removing a unit moves its interns to Not assigned.')+'</section>'+
     '<section class="panel" style="margin-top:14px"><h2>Medical subspecialties</h2>'+leEditor('cf-sub',c.medSubs)+'</section>'+
     '<section class="panel" style="margin-top:14px"><h2>Surgical subspecialties</h2>'+leEditor('cf-spec',c.surgSpecs)+setRow('Subspecialty with its own coordinators and rota','Must match its name in the list above. Interns doing it are placed on their own rota.','<input type="text" id="cf-neuro" value="'+esc(c.neuroSpec||'')+'">')+'</section>'+
     '<section class="panel" style="margin-top:14px"><h2>Electives interns can choose</h2>'+leEditor('cf-ele',c.electives)+'</section>';
@@ -7690,7 +7706,7 @@ async function saveSetup(){
   {const hv=n('cf-half'),cur=ymOf(todayStr());if(!Number.isFinite(hv)||hv<5||hv>27)bad='The last day of the first half must be between 5 and 27.';else if(hv!==halfDay(cur)){const m={};String(CFG.halfHist||'').split(';').forEach(x=>{const a=x.trim().split(':');if(a.length===2)m[a[0]]=a[1];});m[cur]=String(hv);cfg.halfHist=Object.keys(m).sort().map(k=>k+':'+m[k]).join(';');}else cfg.halfHist=CFG.halfHist;}
   cfg.weekendDays=[...document.querySelectorAll('input[name=cf-wk]:checked')].map(x=>+x.value);
   cfg.prefix=$('cf-prefix').value.replace(/\D/g,'');cfg.neuroSpec=$('cf-neuro').value.trim();cfg.intakeYm=/^\d{4}-\d{2}$/.test($('cf-intake').value)?$('cf-intake').value:'';cfg.wards={};['2','3','4'].forEach(k=>{cfg.wards[k]=readLines('cf-w'+k);});
-  cfg.medSubs=readLines('cf-sub');cfg.medUnits=readLines('cf-mu');cfg.healthCenters=readLines('cf-hc');cfg.surgSpecs=readLines('cf-spec');cfg.electives=readLines('cf-ele');
+  cfg.medSubs=readLines('cf-sub');cfg.medUnits=readLines('cf-mu');cfg.healthCenters=readLines('cf-hc');cfg.shortNames=readLines('cf-sn');cfg.surgSpecs=readLines('cf-spec');cfg.electives=readLines('cf-ele');
   cfg.features=typeof featRead==='function'?featRead():(CFG.features||{});
   if(bad){toast(bad);return;}
   UI.setupDirty=false;UI.setupDraft=null;
@@ -7776,11 +7792,11 @@ function compRows(){
 function compPanel(){
   const rows=compRows();
   return'<section class="panel" style="margin-top:14px"><h2>Compensation days</h2><p class="hint" style="margin-top:0">When a holiday falls on a weekend day, a day off is given on a working day. The app proposes the next working day, marked Tentative. Change the date or confirm it when it is announced. A compensation day counts as a holiday everywhere.</p>'+
-  (rows.length?'<ul class="list">'+rows.map(x=>{
+  (rows.length?'<div class="hg hh hc"><span>Holiday on a weekend</span><span>Day off</span><span>Status</span><span></span></div>'+rows.map(x=>{
     const id=x.b.d,c=x.c,auto=!x.r,none=x.r&&!x.r.d,st=x.r?x.r.status:'tentative';
-    return'<li style="flex-wrap:wrap;gap:6px"><span style="min-width:180px"><b>'+esc(String(x.b.label).replace(/ \(tentative\)$/,''))+'</b> <span class="small">'+fmtDateY(x.b.d)+'</span><div class="small muted">'+(none?'No compensation':auto?'Proposed automatically':'Set by you')+'</div></span>'+
-    '<span class="row" style="gap:6px;align-items:center"><input type="date" id="cp-d-'+id+'" value="'+esc(c?c.d:'')+'" aria-label="Compensation day"><select id="cp-st-'+id+'" aria-label="Status"><option value="tentative"'+(st!=='confirmed'?' selected':'')+'>Tentative</option><option value="confirmed"'+(st==='confirmed'?' selected':'')+'>Confirmed</option></select>'+
-    '<button class="btn sm pri" data-act="comp-save" data-d="'+id+'">Save</button><button class="btn sm" data-act="comp-none" data-d="'+id+'">No compensation</button>'+(x.r?'<button class="btn sm" data-act="comp-auto" data-d="'+id+'">Reset</button>':'')+'</span></li>';}).join('')+'</ul>':'<p class="muted" style="margin:0">No holiday falls on a weekend soon.</p>')+'</section>';
+    return'<div class="hg hc"><div class="hn"><b>'+esc(String(x.b.label).replace(/ \(tentative\)$/,''))+'</b> <span class="small">'+fmtDateY(x.b.d)+'</span><div class="small muted">'+(none?'No compensation':auto?'Proposed automatically':'Set by you')+'</div></div>'+
+    '<input type="date" id="cp-d-'+id+'" value="'+esc(c?c.d:'')+'" aria-label="Compensation day"><select id="cp-st-'+id+'" aria-label="Status"><option value="tentative"'+(st!=='confirmed'?' selected':'')+'>Tentative</option><option value="confirmed"'+(st==='confirmed'?' selected':'')+'>Confirmed</option></select>'+
+    '<span class="hb"><button class="btn sm pri" data-act="comp-save" data-d="'+id+'">Save</button><button class="btn sm" data-act="comp-none" data-d="'+id+'">None</button>'+(x.r?'<button class="btn sm" data-act="comp-auto" data-d="'+id+'">Reset</button>':'')+'</span></div>';}).join(''):'<p class="muted" style="margin:0">No holiday falls on a weekend soon.</p>')+'</section>';
 }
 function compSet(d,patch){
   const rules=(S.holRules||[]).filter(r=>!(r.kind==='comp'&&r.for===d));
@@ -7808,6 +7824,316 @@ ACT['hol-restore']=()=>{
     else if(!r.from){r.from=h[2];r.to=h[2];r.status='tentative';r.ax=h[2];n++;}});
   return saveHolidays(null,rules).then(()=>{toast(n?n+' standard holidays added (tentative until you confirm them).':'Nothing was missing.');logEv('Restored standard holidays');});
 };
+
+(function(){const s=document.createElement('style');s.textContent=`
+.hg{display:grid;grid-template-columns:minmax(160px,1fr) 132px 132px 116px auto;gap:6px 8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line2)}
+.hg.hc{grid-template-columns:minmax(160px,1fr) 132px 116px auto}
+.hg input,.hg select{width:100%;min-height:34px;padding:4px 8px;font-size:.85rem;margin:0}
+.hg.hh{font-size:.74rem;color:var(--ink3);font-weight:600;padding:2px 0 4px;border-bottom:1px solid var(--line)}
+.hg .hb{display:flex;gap:6px;justify-content:flex-end}
+.hg .hn .tag{margin-left:4px;font-size:.68rem}
+.hy{margin:14px 0 2px;font-size:.8rem;color:var(--ink2)}
+@media(max-width:760px){.hg,.hg.hc{grid-template-columns:1fr 1fr}.hg.hh{display:none}.hg .hn{grid-column:1/-1}.hg .hb{grid-column:1/-1;justify-content:flex-start}}
+`;document.head.appendChild(s);})();
+
+/* ===== v4.18 compact sidebar, merged pages ===== */
+const NAV_ORDER={overview:1,rotations:2,surgery:3,oncall:4,interns:5,requests:6,checklists:7,education:8,setup:9};
+const PAGE_TABS={
+  rotations:[['rotations','Rotations'],['planner','Rota planner']],planner:[['rotations','Rotations'],['planner','Rota planner']],
+  interns:[['interns','Interns'],['coordinators','Coordinators']],coordinators:[['interns','Interns'],['coordinators','Coordinators']]};
+function pageTabsHtml(){
+  if(!E()||E().role!=='training'||ME.role!=='training')return'';
+  const r=String(UI.route||'').split('-')[0],t=PAGE_TABS[r];if(!t||(r==='planner'&&typeof featRouteOff==='function'&&featRouteOff('planner')))return'';
+  return'<div class="pgtabs" role="tablist">'+t.map(x=>'<a href="#'+x[0]+'" role="tab" class="'+(x[0]===r?'on':'')+'">'+x[1]+'</a>').join('')+'</div>';
+}
+function navItemsT(){
+  const a=navItems();
+  if(E().role!=='training')return a;
+  const out=[];a.forEach(n=>{
+    if(n.r==='planner'||n.r==='coordinators')return;
+    if(n.r==='rotations')n=Object.assign({},n,{alt:x=>x==='planner'});
+    if(n.r==='interns')n=Object.assign({},n,{t:'People',alt:x=>x==='coordinators'||x.startsWith('intern-')||x.startsWith('person-')});
+    out.push(n);});
+  return out.sort((x,y)=>(NAV_ORDER[x.r]||50)-(NAV_ORDER[y.r]||50));
+}
+function sidePanelHtml(){
+  const h=topbarHtml(),m=h.match(/<div class="pmenu">[\s\S]*<\/div>(?=<\/div>$)/);
+  return m?m[0].replace('id="pv2"','id="pv3"').replace('for="pv2"','for="pv3"'):'';
+}
+function shell(content){
+  const tr=E().role==='training'&&ME.role==='training',nav=tr?navItemsT():navItems();let navHtml='',last=null;
+  const grp={overview:0,rotations:0,surgery:0,oncall:0,interns:1,requests:1,checklists:1,education:1,setup:2};
+  nav.forEach(n=>{
+    if(tr){const k=grp[n.r];if(last!==null&&k!==last)navHtml+='<div class="navdiv"></div>';last=k;}
+    navHtml+='<a href="#'+n.r+'" class="'+((UI.route===n.r||(n.alt&&n.alt(UI.route)))?'on':'')+'">'+esc(n.t)+(n.badge?'<span class="badge">'+n.badge+'</span>':'')+'</a>';
+  });
+  const w=whoInfo(),side='<aside class="side"><div class="brand">SMC Internship</div>'+
+    (tr?'':meBox())+'<nav class="nav" aria-label="Main">'+navHtml+'</nav>'+
+    (tr?'<div class="sidewho"><button class="swho" data-act="pm-toggle" aria-expanded="'+(UI.pmenu?'true':'false')+'"><span class="av">'+esc(initials(w.name))+'</span><span><b>'+esc(w.name)+'</b><small>'+esc(w.sub)+(PREVIEW?' · viewing as '+esc(PREVIEW.role==='intern'?(S.interns[PREVIEW.internId]||{}).name:(S.people[PREVIEW.personId]||{}).name):'')+'</small></span></button>'+(UI.pmenu?'<div class="pmenu sidepm">'+sidePanelHtml().replace(/^<div class="pmenu">/,'').replace(/<\/div>$/,'')+'</div>':'')+'</div>':previewBox())+'</aside>';
+  return topbarHtml()+'<div class="app">'+side+'<main class="main" id="main">'+previewBanner()+verBanner()+pageTabsHtml()+content+'</main></div>'+bottomBarHtml()+moreSheetHtml();
+}
+(function(){const s=document.createElement('style');s.textContent=`
+.nav .navdiv{height:1px;background:var(--line);margin:6px 8px}
+.nav a{padding:6px 10px}
+.side{gap:10px}
+.swho .av{width:30px;height:30px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:.78rem;flex:none}
+.sidewho{position:relative;margin-top:auto;border-top:1px solid var(--line);padding-top:8px}
+.swho{display:flex;align-items:center;gap:9px;width:100%;border:0;background:transparent;cursor:pointer;text-align:left;padding:4px;border-radius:8px;color:var(--ink)}
+.swho:hover{background:var(--surface2)}
+.swho b{display:block;font-size:.84rem;line-height:1.2}.swho small{display:block;color:var(--ink3);font-size:.72rem;line-height:1.2}
+.sidepm{position:absolute;left:0;right:0;bottom:calc(100% + 6px);width:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px;box-shadow:0 10px 30px rgba(0,0,0,.25);z-index:40}
+.pgtabs{display:flex;gap:4px;margin:0 0 12px;border-bottom:1px solid var(--line)}
+.pgtabs a{padding:7px 14px;color:var(--ink2);font-weight:500;border-bottom:3px solid transparent;margin-bottom:-1px;text-decoration:none}
+.pgtabs a.on{color:var(--ink);border-bottom-color:var(--accent)}
+@media(max-width:760px){.sidepm{position:static}}
+`;document.head.appendChild(s);})();
+
+/* ===== v4.18 Logbooks (Training / coordinators): Interns view and By speciality view, clickable status filters ===== */
+const LB_STAT=[['missing','Not submitted'],['submitted','Waiting for review'],['sent_back','Sent back'],['scored','Scored']];
+const LB_ORDER={submitted:0,missing:1,sent_back:2,now:3,sched:4,scored:5,none:9};
+const LB_TAGTXT={scored:'Scored',submitted:'Waiting for review',sent_back:'Sent back',missing:'Not submitted',now:'Open',sched:'Not open yet'};
+function lbIntList(cols){
+  const q=(UI.lbq||'').trim().toLowerCase();
+  return Object.values(S.interns).filter(it=>lbInGroup(it,UI.chkG||'')&&(!q||String(it.name||'').toLowerCase().includes(q))&&cols.some(g=>lbMonths(it,g).length)).sort((a,b)=>a.name.localeCompare(b.name));
+}
+function viewChecklists(){
+  const e=E();if(e.role==='intern')return lbInternView();
+  if(e.role==='coordinator'&&!LB_IDS.some(canReviewLb))return head('Logbooks','','')+emptyBox('There are no logbooks for your rotation.');
+  if(UI.chkG==null)UI.chkG='';if(!UI.lbView)UI.lbView='int';
+  const cols=LB_IDS.filter(g=>canReviewLb(g));
+  if(!cols.includes(UI.lbSpec))UI.lbSpec=cols[0];
+  const spec=UI.lbView==='spec'?[UI.lbSpec]:cols;
+  const list=lbIntList(UI.lbView==='spec'?[UI.lbSpec]:cols);
+  const tot={missing:0,submitted:0,sent_back:0,scored:0};
+  list.forEach(it=>spec.forEach(g=>{const k=lbState(it,g).k;if(tot[k]!=null)tot[k]++;}));
+  const f=UI.lbStat||'';
+  const tabs='<div class="pgtabs" style="margin-top:0"><a href="javascript:void 0" data-act="lb-view-set" data-v="int" class="'+(UI.lbView==='int'?'on':'')+'">Interns</a><a href="javascript:void 0" data-act="lb-view-set" data-v="spec" class="'+(UI.lbView==='spec'?'on':'')+'">By speciality</a></div>';
+  const bar='<div class="bar"><input type="search" id="lbq" data-bind="lbq" placeholder="Search intern name" value="'+esc(UI.lbq||'')+'" aria-label="Search interns"><select data-bind="chkG" aria-label="Group"><option value="">All groups</option>'+lbGroups().map(g=>'<option value="'+g+'"'+(UI.chkG===g?' selected':'')+'>'+g+'</option>').join('')+'</select></div>';
+  const sum='<div class="lbsum" role="group" aria-label="Filter by status">'+LB_STAT.map(s=>'<button type="button" class="lbs lb-'+s[0]+(f===s[0]?' lbsel':'')+'" data-act="lb-stat" data-v="'+s[0]+'" aria-pressed="'+(f===s[0])+'"><b>'+tot[s[0]]+'</b> '+s[1].toLowerCase()+'</button>').join('')+((f||UI.chkG||UI.lbq)?'<button type="button" class="btn sm" data-act="lb-clear">Clear filter</button>':'')+'</div>';
+  let body;
+  if(UI.lbView==='spec'){
+    const g=UI.lbSpec;
+    const rows=list.map(it=>({it,st:lbState(it,g)})).filter(x=>x.st.k!=='none'&&(!f||x.st.k===f)).sort((a,b)=>(LB_ORDER[a.st.k]-LB_ORDER[b.st.k])||a.it.name.localeCompare(b.it.name));
+    body='<div class="bar lbspt">'+cols.map(c=>'<button class="btn sm'+(c===g?' pri':'')+'" data-act="lb-spec" data-v="'+c+'">'+esc(LBG[c].name)+'</button>').join('')+'</div>'+
+     (rows.length?'<div class="scroll lbwrap"><table class="tbl lbt2"><thead><tr><th>Intern</th><th>Group</th><th>Months</th><th>Window</th><th>Status</th><th>Score</th><th></th></tr></thead><tbody>'+rows.map(x=>{const it=x.it,st=x.st,w=st.win,sc=st.lb&&st.lb.total!=null?st.lb.total:'';
+      return'<tr><th scope="row" class="lbname">'+internLink(it.id)+'</th><td>'+esc(typeof groupsLabel==='function'?groupsLabel(it)||it.group||'':it.group||'')+'</td><td>'+esc(st.range||'')+'</td><td class="small">'+fmtDateY(w.open)+' to '+fmtDateY(w.close)+'</td><td><span class="lbs lb-'+st.k+'">'+LB_TAGTXT[st.k]+(st.late?' · Late':'')+'</span></td><td>'+esc(sc)+'</td><td><button class="btn sm'+(st.k==='submitted'?' pri':'')+'" data-act="lb-open" data-i="'+it.id+'" data-b="'+g+'">'+(st.k==='submitted'?'Score':st.k==='scored'?'Open':'Open')+'</button></td></tr>';}).join('')+'</tbody></table></div>':emptyBox('Nothing matches.'));
+  }else{
+    const rowsD=list.filter(it=>!f||cols.some(g=>lbState(it,g).k===f));
+    const cell=(it,g)=>{const k=lbState(it,g).k;return(f&&k!==f&&k!=='none')?'<td class="lbn"></td>':lbCell(it,g);};
+    body=rowsD.length?'<div class="scroll lbwrap"><table class="tbl lbt2"><thead><tr><th>Intern</th>'+cols.map(g=>'<th>'+esc(LBG[g].name)+'</th>').join('')+'</tr></thead><tbody>'+rowsD.map(it=>'<tr><th scope="row" class="lbname">'+internLink(it.id)+'</th>'+cols.map(g=>cell(it,g)).join('')+'</tr>').join('')+'</tbody></table></div>':emptyBox('Nothing matches.');
+  }
+  return head('Logbooks','Logbooks and scores. A logbook opens 2 weeks before the last month ends and closes 2 weeks after.','')+tabs+bar+sum+body+'<p class="hint">Tap a status to filter. Tap a cell to open the logbook'+(isTr()?', enter scores, upload for an intern or allow a late upload.':' and enter scores.')+'</p>';
+}
+Object.assign(ACT,{
+ 'lb-view-set':el=>{UI.lbView=el.dataset.v;},
+ 'lb-stat':el=>{UI.lbStat=UI.lbStat===el.dataset.v?'':el.dataset.v;},
+ 'lb-spec':el=>{UI.lbSpec=el.dataset.v;},
+ 'lb-clear':()=>{UI.lbStat='';UI.chkG='';UI.lbq='';}
+});
+(function(){const s=document.createElement('style');s.textContent='button.lbs{cursor:pointer;font:inherit;font-size:13px;color:inherit}button.lbs.lbsel{outline:2px solid var(--accent);font-weight:600}.lbspt{gap:6px;flex-wrap:wrap}';document.head.appendChild(s);})();
+
+/* ===== v4.19 visiting hospitals (AMH, INH): presets in the months editor ===== */
+const VIS_PRE={
+  AMH:[['amh_med','Medical subspecialty (pre-assigned)'],['amh_surg','Surgical subspecialty + Ophthalmology from the 23rd']],
+  INH:[['inh_med','Medicine unit (pre-assigned)'],['inh_ele','Elective: Family medicine + Psychiatry']]};
+const hcClean=s=>String(s||'').replace(/[()]/g,'').trim();
+function visPreset(i){
+  const e=PE.plan[i],nx=PE.plan[i+1],a=affilOf(S.interns[PE.id]);
+  if(!e||!e.dept)return'';
+  if(a==='AMH'){if(e.dept==='MSS')return'amh_med';if(e.dept==='SSS'&&nx&&nx.ym===e.ym&&nx.dept==='ELE'&&/ophthal/i.test(nx.sub||''))return'amh_surg';}
+  if(a==='INH'){if(e.dept==='MED')return'inh_med';
+    const fm=x=>x&&x.dept==='ELE'&&/^family medicine/i.test(x.sub||''),ps=x=>x&&x.dept==='ELE'&&/^psychiatry/i.test(x.sub||'');
+    if(nx&&nx.ym===e.ym&&((fm(e)&&ps(nx))||(ps(e)&&fm(nx))))return'inh_ele';}
+  return'';
+}
+function paintPartPE(){
+  paintPartPEBase();
+  const it=S.interns[PE.id],a=it?affilOf(it):'';if(a!=='AMH'&&a!=='INH')return;
+  const m=$('modal');if(!m)return;
+  const rowsEl=[...m.querySelectorAll('tbody tr')];
+  const sp=Object.assign({},{});
+  rowsEl.forEach((tr,i)=>{
+    const e=PE.plan[i];if(!e)return;
+    const cur=visPreset(i),first=!PE.plan[i-1]||PE.plan[i-1].ym!==e.ym;
+    const sel=tr.querySelector('select[data-pe-dept]');
+    if(sel&&sel.options[0])sel.options[0].textContent=a+' rotation';
+    if(first&&sel){
+      const prevIsHalf=false;
+      const p=document.createElement('select');p.setAttribute('data-vp',i);p.setAttribute('aria-label','Preset for '+fmtYm(e.ym));p.style.marginTop='4px';
+      p.innerHTML='<option value="">Preset…</option>'+VIS_PRE[a].map(x=>'<option value="'+x[0]+'"'+(cur===x[0]?' selected':'')+'>'+esc(x[1])+'</option>').join('');
+      sel.parentElement.appendChild(p);
+    }
+    if(e.dept==='ELE'&&/^family medicine/i.test(e.sub||'')){
+      const inp=tr.querySelector('input[data-k="sub"]');
+      if(inp){const centers=(CFG.healthCenters||[]);const v=String(e.sub).replace(/^family medicine:?\s*/i,'');
+        const s=document.createElement('select');s.setAttribute('data-vhc',i);s.setAttribute('aria-label','Health center');
+        s.innerHTML='<option value="">Health center…</option>'+centers.map(c=>'<option value="'+esc(hcClean(c))+'"'+(hcClean(c)===v?' selected':'')+'>'+esc(c)+'</option>').join('')+(v&&!centers.some(c=>hcClean(c)===v)?'<option value="'+esc(v)+'" selected>'+esc(v)+'</option>':'');
+        inp.replaceWith(s);}
+    }
+    if(visPreset(i)==='inh_ele'&&first){
+      const b=document.createElement('button');b.className='btn sm';b.type='button';b.setAttribute('data-act','vis-swap');b.setAttribute('data-i',i);b.textContent='⇄ Swap halves';b.style.marginTop='4px';
+      sel.parentElement.appendChild(b);
+    }
+  });
+}
+document.addEventListener('change',ev=>{
+  const t=ev.target;if(!t||!t.dataset||!PE||!PE.part)return;
+  if(t.dataset.vp!==undefined){
+    const i=+t.dataset.vp,e=PE.plan[i],v=t.value;if(!e)return;expandPE();
+    const nx=PE.plan[i+1],joined=nx&&nx.ym===e.ym&&!nx._own;
+    // remove any second part that a former preset created
+    const old=visPreset(i);if((old==='amh_surg'||old==='inh_ele')&&nx&&nx.ym===e.ym)PE.plan.splice(i+1,1);
+    ['from','to','sub','vsub','fa','fb'].forEach(k=>delete e[k]);
+    if(v==='amh_med'){e.dept='MSS';}
+    else if(v==='amh_surg'){e.dept='SSS';e.to=22;PE.plan.splice(i+1,0,{ym:e.ym,dept:'ELE',sub:'Ophthalmology',from:23});}
+    else if(v==='inh_med'){e.dept='MED';}
+    else if(v==='inh_ele'){e.dept='ELE';e.sub='Family medicine';e.to=14;PE.plan.splice(i+1,0,{ym:e.ym,dept:'ELE',sub:'Psychiatry',from:15});}
+    else return;
+    paintPartPE();ev.stopImmediatePropagation();return;
+  }
+  if(t.dataset.vhc!==undefined){const e=PE.plan[+t.dataset.vhc];if(e){e.sub=t.value?'Family medicine: '+t.value:'Family medicine';}return;}
+},true);
+Object.assign(ACT,{'vis-swap':el=>{const i=+el.dataset.i,a=PE.plan[i],b=PE.plan[i+1];if(!a||!b)return;
+  const A=Object.assign({},a),B=Object.assign({},b);
+  // first part runs to 14, second from 15; swap the contents, keep the day ranges
+  a.sub=B.sub;b.sub=A.sub;paintPartPE();}});
+
+/* ===== v4.20 Rotations: Sheet view (compact, like the Google Sheet) ===== */
+const SH_COL={MED:'#e2efda',PED:'#ddebf7',EM:'#fce4d6',MSS:'#fce4d6',GS:'#ffcc99',OBG:'#d0cece',ELE:'#d9e1f2',SSS:'#d9e1f2',ORT:'#d9e1f2',NEURO:'#d9e1f2',FROZEN:'#e6e6e6'};
+function shShort(s){
+  s=String(s||'').trim();if(!s)return'';
+  const k=s.toLowerCase();let hit='';
+  (CFG.shortNames||[]).forEach(l=>{const i=l.indexOf('=');if(i>0&&l.slice(0,i).trim().toLowerCase()===k)hit=l.slice(i+1).trim();});
+  return hit||s;
+}
+function shPart(it,p,main){
+  const d=p.dept;let t;
+  if(d==='MED')t='Med'+(p.sub?' ('+shShort(p.sub)+')':'');
+  else if(d==='PED')t='Ped';else if(d==='EM')t='A/E';else if(d==='OBG')t='Gyne';
+  else if(d==='MSS')t='M.S'+(p.sub?' ('+shShort(p.sub)+')':'');
+  else if(d==='GS')t='G. Surg'+((p.fa||p.fb)?' '+(p.fa||'-')+'/'+(p.fb||'-'):'');
+  else if(d==='ELE')t='E'+(p.sub?' ('+shShort(p.sub)+')':'');
+  else if(d==='ORT')t='Ortho';else if(d==='NEURO')t='Neuro';
+  else if(d==='FROZEN')t='Frozen';
+  else if(d==='SSS'){
+    const sg=S.surgery[it.id]||{},sp=p.vsub||(main?sg.spec:'')||'';
+    t=p.vsub?'S.S ('+shShort(p.vsub)+')':(sp?(sg.orthFirst?'Ortho/S.S ('+shShort(sp)+')':'S.S ('+shShort(sp)+')/Ortho'):'S.S/Ortho');
+  }else t=BLOCK_SHORT&&BLOCK_SHORT[d]||d;
+  if(p.from||p.to)t+=' '+(p.from||1)+'–'+(p.to||'end');
+  return t;
+}
+function shCell(it,e,m){
+  if(!e){const a=affilOf(it);return(a==='AMH'||a==='INH')?{t:a+' rotation',bg:'',mute:true}:{t:'',bg:''};}
+  const parts=entryParts(e),cols=parts.map(p=>SH_COL[p.dept]||'#eee');
+  const bg=cols.length>1?'linear-gradient(90deg,'+cols[0]+' 50%,'+cols[1]+' 50%)':cols[0];
+  return{t:parts.map((p,i)=>shPart(it,p,i===0)).join(' + ')+(e.repeat?'*':''),bg};
+}
+function shGroupKey(it){const a=affilOf(it);if(a!=='SMC')return a;const g=groupsOf(it)[0]||it.group||'';return g?'G'+g:'~';}
+function shSheet(list,months,cur,tr){
+  const snm=shortNameMap(list),mine=new Set(myUnits?myUnits():[]);
+  const by={};list.forEach(it=>{(by[shGroupKey(it)]=by[shGroupKey(it)]||[]).push(it);});
+  const order=k=>{if(k[0]==='G'){const i=GROUPS.indexOf(k.slice(1));return i<0?50:i;}return k==='~'?90:60+['AMH','INH','KSA','OLD'].indexOf(k);};
+  const keys=Object.keys(by).sort((a,b)=>order(a)-order(b));
+  const ncols=months.length+(tr?2:1);
+  let body='';
+  keys.forEach(k=>{
+    const gl=k[0]==='G'?'Group '+grpLabel(k.slice(1)):k==='~'?'No group':(k==='AMH'?'AMH (visiting)':k==='INH'?'INH (visiting)':k);
+    body+='<tr class="shband"><td class="stick">'+esc(gl)+' <span class="shn">'+by[k].length+'</span></td>'+months.map(m=>'<td class="'+(m===cur?'shcur':'')+'"></td>').join('')+(tr?'<td></td>':'')+'</tr>';
+    by[k].forEach(it=>{
+      body+='<tr class="shrow"><td class="stick"><a href="#intern-'+it.id+'" title="'+esc(it.name)+'">'+esc(snm[it.id])+'</a></td>'+months.map(m=>{
+        const e=entryAt(it,m),c=shCell(it,e,m),ix=it.plan.findIndex(x=>x.ym===m);
+        const isMine=e&&entryParts(e).some(p=>mine.has(p.dept));
+        return'<td class="shc'+(m===cur?' shcur':'')+(isMine?' mine':'')+(c.mute?' shmute':'')+'" title="'+esc(entryTitle(e,m,it))+'"'+(c.bg?' style="background:'+c.bg+'"':'')+'><span class="sht">'+esc(c.t)+'</span>'+(tr&&e&&ix>=0&&canSwapAt(it.plan,ix)?'<button class="sw" data-act="swap-pair" data-id="'+it.id+'" data-i="'+ix+'" title="Swap with the next month" aria-label="Swap with the next month">⇄</button>':'')+'</td>';}).join('')+
+        (tr?'<td class="sho"><button class="shed" data-act="edit-plan" data-id="'+it.id+'" title="Edit plan" aria-label="Edit plan for '+esc(it.name)+'">✎</button></td>':'')+'</tr>';
+    });
+  });
+  return'<div class="scroll gw shw"><table class="shtbl'+(UI.focus?' foc':'')+'"><thead><tr><th class="stick">Intern ('+list.length+')</th>'+months.map(m=>'<th class="'+(m===cur?'shcur':'')+'">'+fmtYmShort(m)+'</th>').join('')+(tr?'<th class="sho"></th>':'')+'</tr></thead><tbody>'+body+'</tbody></table></div>';
+}
+function viewRotationsSheetOrBase(){
+  if(!UI._shInit){UI._shInit=1;UI.tab='sheet';}
+  const was=UI.tab;
+  UI.tab=was==='capacity'?'capacity':'grid';
+  let h;try{h=viewRotationsBase();}finally{UI.tab=was;}
+  const seg='<div class="seg"><button class="'+(was==='sheet'?'on':'')+'" data-act="tab" data-v="sheet">Sheet view</button><button class="'+(was==='grid'?'on':'')+'" data-act="tab" data-v="grid">Intern grid</button><button class="'+(was==='capacity'?'on':'')+'" data-act="tab" data-v="capacity">Capacity by month</button></div>';
+  h=h.replace(/<div class="seg">[\s\S]*?<\/div>/,seg);
+  if(was==='sheet'){
+    const months=gridMonths(),cur=ymOf(todayStr()),tr=isTr(),list=filteredInterns(months);
+    const a=h.indexOf('<div class="scroll gw"');
+    if(a>=0){const b=h.indexOf('</table></div>',a);h=h.slice(0,a)+(list.length?shSheet(list,months,cur,tr):emptyBox('No interns match.'))+(b>=0?h.slice(b+14):'');}
+    h=h.replace('<div class="bar"><div class="seg">','<div class="bar"><div class="seg">');
+  }
+  return h;
+}
+(function(){const s=document.createElement('style');s.textContent=`
+.shw{max-height:78vh}
+.shtbl{border-collapse:separate;border-spacing:0;width:100%;table-layout:fixed;font-size:.72rem;line-height:1.2}
+.shtbl th,.shtbl td{padding:2px 3px;border-bottom:1px solid var(--line2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;height:22px}
+.shtbl thead th{position:sticky;top:0;z-index:3;background:var(--surface2);font-weight:600;text-align:center;border-bottom:1px solid var(--line)}
+.shtbl .stick{position:sticky;left:0;z-index:2;width:128px;min-width:128px;background:var(--surface);text-align:left}
+.shtbl thead .stick{z-index:4;background:var(--surface2)}
+.shtbl th:not(.stick):not(.sho),.shtbl td.shc,.shtbl .shband td:not(.stick){width:auto;min-width:96px}
+.shtbl .sho{width:34px;min-width:34px;text-align:center;padding:0}
+.shband td{background:#fff2a8;color:#5c4a00;font-weight:600;height:20px;border-bottom:1px solid #e6d36a}
+.shband td.stick{background:#fff2a8}
+.shn{font-weight:400;opacity:.75}
+.shc{position:relative;text-align:center;color:#1f2933}
+.shc .sht{display:block;overflow:hidden;text-overflow:ellipsis}
+.shc.shmute{color:var(--ink3);font-style:italic}
+.shc .sw{display:none;position:absolute;right:1px;top:1px;padding:0 3px;font-size:.66rem}
+.shc:hover .sw{display:inline}
+.shtbl .shcur{border-left:2px solid var(--accent);border-right:2px solid var(--accent)}
+.shtbl td.shc.shcur,.shtbl .shband td.shcur{border-bottom-color:transparent}
+.shtbl thead th.shcur{border-top:2px solid var(--accent);background:var(--accent-soft)}
+.shtbl tbody tr:last-child td.shcur{border-bottom:2px solid var(--accent)}
+.shtbl .shcur{box-shadow:inset 0 0 0 100px rgba(60,80,200,.07)}
+.shed{border:0;background:transparent;cursor:pointer;color:var(--ink3);font-size:.9rem;padding:0 4px}
+.shed:hover{color:var(--accent)}
+.shtbl.foc td.shc:not(.mine){opacity:.35}
+html[data-theme=dark] .shc{color:#1f2933}
+`;document.head.appendChild(s);})();
+
+/* ===== v4.20 holidays in Setup are saved manually ===== */
+const HD={on:0,rules:null,manual:null,n:0};
+function saveHolidays(list,rules){
+  if(HD.on&&isTr()){
+    if(!HD.rules){HD.rules=clone(S.holRules||[]);HD.manual=clone(holManual());}
+    if(rules)HD.rules=rules;if(list)HD.manual=list.filter(h=>!h.rule&&!h.comp);
+    HD.n++;holOverlay();scheduleRender();return Promise.resolve();
+  }
+  if(HD.rules&&rules)HD.rules=rules;
+  return saveHolidaysNow(list,rules);
+}
+function holOverlay(){
+  if(!HD.rules)return;
+  S.holRules=HD.rules;S.holidays=holExpand((HD.manual||[]).filter(h=>!h.rule&&!h.comp),HD.rules);
+}
+['hol-fx-add','hol-rule-del','hol-isl-add','hol-isl-save','hol-restore','comp-save','comp-none','comp-auto','hol-del-setup'].forEach(k=>{
+  const f=ACT[k];if(!f)return;
+  ACT[k]=function(el){HD.on++;try{return f(el);}finally{HD.on--;}};
+});
+ACT['hol-save']=async()=>{
+  if(!HD.rules)return;
+  const rules=HD.rules,man=HD.manual||[];HD.rules=null;HD.manual=null;HD.n=0;
+  await saveHolidaysNow(man,rules);logEv('Saved the holiday calendar');toast('Holidays saved.');
+};
+ACT['hol-discard']=async()=>{
+  if(!HD.rules)return;
+  if(!(await askConfirm('Discard holiday changes','The holiday changes you have not saved are lost.','Discard',true)))return;
+  HD.rules=null;HD.manual=null;HD.n=0;try{await loadAll();}catch(e){}scheduleRender();
+};
+(function(){
+  let box=null,last='';
+  setInterval(()=>{
+    if(!document.body)return;
+    if(!box){box=document.createElement('div');box.id='holbar';box.setAttribute('role','region');box.setAttribute('aria-label','Unsaved holiday changes');document.body.appendChild(box);}
+    const sig=HD.rules?'on'+HD.n:'off';if(sig===last)return;last=sig;
+    box.className=HD.rules?'on':'';
+    box.innerHTML=HD.rules?'<b>Unsaved holiday changes</b><button class="btn sm pri" data-act="hol-save">Save holidays</button><button class="btn sm" data-act="hol-discard">Discard</button>':'';
+  },250);
+  window.addEventListener('beforeunload',e=>{if(HD.rules){e.preventDefault();e.returnValue='';}});
+  const s=document.createElement('style');s.textContent='#holbar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:71;display:none;align-items:center;gap:10px;padding:8px 14px;border-radius:12px;background:var(--surface);border:1px solid var(--accent);box-shadow:0 6px 22px rgba(0,0,0,.25);font-size:.88rem}#holbar.on{display:flex}';
+  document.head.appendChild(s);
+})();
 
 /*V45-JS-END*/
 init();
