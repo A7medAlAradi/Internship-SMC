@@ -870,16 +870,18 @@ function normCode(c){return String(c||'').toUpperCase().replace(/[^A-Z0-9]/g,'')
 const grpLabel=g=>String(g||'').toUpperCase();
 function templateOrder(group,ver){
   const base=(TEMPLATES[String(group).toLowerCase()]||[]).slice();
-  if(ver)SWAP_PAIRS.forEach(([a,b])=>{for(let i=0;i<base.length-1;i++){if((base[i]===a&&base[i+1]===b)||(base[i]===b&&base[i+1]===a)){const t=base[i];base[i]=base[i+1];base[i+1]=t;break;}}});
+  if(ver)SWAP_PAIRS.forEach(([a,b],pi)=>{if(ver===2&&pi!==0)return;if(ver===3&&pi!==1)return;for(let i=0;i<base.length-1;i++){if((base[i]===a&&base[i+1]===b)||(base[i]===b&&base[i+1]===a)){const t=base[i];base[i]=base[i+1];base[i+1]=t;break;}}});
   return base;
 }
 /* the group schedule follows the calendar (month 1 = July). Joining later starts at the matching point and the missed months come last */
 function makeGroupPlan(group,startYm,ver){const base=templateOrder(group,ver),k=base.length?((Number(String(startYm).slice(5,7))-7)%12+12)%12:0;return base.slice(k).concat(base.slice(0,k)).map((d,i)=>({ym:ymAdd(startYm,i),dept:d}));}
 function planVersion(it){
-  if(it.ver===0||it.ver===1)return it.ver;
+  if(it.ver===0||it.ver===1||it.ver===2||it.ver===3)return it.ver;
   if(!it.group||!it.plan||!it.plan.length)return 0;
   const st=planStart(it),p=it.plan.map(e=>e.dept).join();
-  if(makeGroupPlan(it.group,st,1).map(e=>e.dept).join()===p&&makeGroupPlan(it.group,st,0).map(e=>e.dept).join()!==p)return 1;
+  const q=v=>makeGroupPlan(it.group,st,v).map(e=>e.dept).join();
+  if(q(0)===p)return 0;
+  for(const v of [1,2,3])if(q(v)===p)return v;
   return 0;
 }
 function balanceVer(group,map,exceptId){
@@ -1060,7 +1062,7 @@ function cleanMobile(raw){
   return{phone:pick,flag:pick?'Not an 8-digit number, please check':'No number'};
 }
 
-const APP_VERSION='4.21';
+const APP_VERSION='4.22';
 
 /* the groups a part-time intern rotates with (one row per group in the sheet) */
 function groupsOf(it){
@@ -3989,6 +3991,10 @@ document.addEventListener('change',ev=>{const t=ev.target;if(!t||!t.dataset||t.d
 /* ===================== version 4.7 additions ===================== */
 /* ---------- change log (Training, Setup page) ---------- */
 const CHANGELOG=[
+ {v:'4.22',t:'Group placement understands single swaps',items:[
+  'Place them in groups now recognises a plan where only A/E and M.S are swapped, only E and S.S are swapped, or both. The group is set and the months are left unchanged.',
+  'The swap pattern is stored as 0 (none), 1 (both), 2 (A/E and M.S) or 3 (E and S.S).'
+ ]},
  {v:'4.21',t:'One Intern grid, edit in place',items:[
   'The old Intern grid is gone. The Sheet view is now the Intern grid.',
   'One ✎ Edit button in the page header turns on editing: each month becomes a dropdown (with choices such as M.S (Neph)), ⇄ swaps neighbouring months, and the group and start month of each intern can be changed.',
@@ -8148,7 +8154,7 @@ ACT['hol-discard']=async()=>{
 function grpCandidates(it){
   const st=planStart(it),plan=(it.plan||[]).filter(e=>e.dept!=='FROZEN'&&!e.repeat);
   const res=[];
-  GROUPS.forEach(g=>[0,1].forEach(v=>{
+  GROUPS.forEach(g=>[0,1,2,3].forEach(v=>{
     const exp=makeGroupPlan(g,st,v);if(!exp.length)return;
     let diff=0,cmp=0;
     (it.plan||[]).forEach(e=>{if(e.dept==='FROZEN'||e.repeat)return;const x=exp.find(y=>y.ym===e.ym);if(!x)return;cmp++;if(x.dept!==e.dept)diff++;});
@@ -8161,7 +8167,7 @@ function grpPlacement(){
   Object.values(S.interns).filter(it=>patternApplies(it)&&!it.group&&(it.plan||[]).length).sort((a,b)=>a.name.localeCompare(b.name)).forEach(it=>{
     const c=grpCandidates(it),ok=c.res.filter(r=>r.cmp>=3&&r.diff===0);
     const gs=[...new Set(ok.map(r=>r.g))];
-    if(gs.length===1){const r=ok[0];out.place.push({it,g:r.g,v:r.v,n:r.cmp});}
+    if(gs.length===1){const r=ok.sort((a,b)=>a.v-b.v)[0];out.place.push({it,g:r.g,v:r.v,n:r.cmp});}
     else if(gs.length>1)out.many.push({it,gs});
     else{const best=c.res.filter(r=>r.cmp).sort((a,b)=>a.diff-b.diff)[0];out.none.push({it,best});}
   });
@@ -8180,7 +8186,7 @@ ACT['grp-place']=()=>{
   const r=grpPlacement();
   const sec=(t,rows,f)=>rows.length?'<h3 style="margin:14px 0 4px">'+t+' ('+rows.length+')</h3><table class="tbl"><tbody>'+rows.map(f).join('')+'</tbody></table>':'';
   openModal('<h2>Place interns in groups</h2><p class="hint" style="margin-top:0">An intern is placed only when the scheduled months match exactly one group. Nothing is saved until you press Save all.</p>'+
-   (sec('Will be placed',r.place,x=>'<tr><td>'+esc(x.it.name)+'</td><td><b>Group '+esc(grpLabel(x.g))+'</b></td><td class="small muted">'+x.n+' months match</td></tr>')||'<p class="muted">Nobody can be placed.</p>')+
+   (sec('Will be placed',r.place,x=>'<tr><td>'+esc(x.it.name)+'</td><td><b>Group '+esc(grpLabel(x.g))+'</b></td><td class="small muted">'+x.n+' months match'+({1:', both swaps',2:', A/E and M.S swapped',3:', E and S.S swapped'}[x.v]||'')+'</td></tr>')||'<p class="muted">Nobody can be placed.</p>')+
    sec('Matches more than one group',r.many,x=>'<tr><td>'+esc(x.it.name)+'</td><td class="small">'+x.gs.map(grpLabel).join(', ')+'</td><td class="small muted">Choose by hand</td></tr>')+
    sec('Matches no group',r.none,x=>'<tr><td>'+esc(x.it.name)+'</td><td class="small">'+(x.best?'Closest: '+esc(grpLabel(x.best.g))+', '+plural(x.best.diff,'month')+' differ':'No months to compare')+'</td></tr>')+
    '<div class="foot"><button class="btn" data-act="close">Cancel</button>'+(r.place.length?'<button class="btn pri" data-act="grp-place-go">Place '+plural(r.place.length,'intern')+'</button>':'')+'</div>',true);
