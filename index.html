@@ -628,9 +628,10 @@ const DEFAULT_CFG={
   pattern:{MED:2,MSS:1,GS:2,SSS:1,PED:2,OBG:2,ELE:1,EM:1},
   min:{MED:0,MSS:0,GS:0,SSS:0,PED:0,OBG:0,ELE:0,EM:0},
   medSubs:['Cardiology','Hematology & Oncology','SCD','Nephrology','Neurology'],
+  medUnits:['Pulmonology','General medicine'],
   surgSpecs:['Neurosurgery','Pediatric surgery','Urology','Vascular surgery','Plastic surgery'],
   electives:['Anesthesia','Radiology','Dermatology','Psychiatry','ENT','Ophthalmology','Family medicine','Pathology'],
-  features:{requests:'all',planner:'all',logbooks:'all',education:'off',oncall:'all'},neuroSpec:'Neurosurgery',intakeYm:'',halfHist:'2026-11:14',wards:{'2':['11, 12, 41, 42, 413','33, 43, 45, 46, 206'],'3':['11, 12, 41','33, 42, 43, 206','45, 46, 413'],'4':['11, 12, 41, 42, 413','11, 12, 41, 42, 413','33, 43, 45, 46, 206','33, 43, 45, 46, 206']},annualDays:15,sickDays:5,emergencyDays:5,warnLeft:3,capPerMonthDays:7,shiftMonthMax:6,shiftHalfMax:3,wkMonthWarn:2,wkHalfWarn:1,weekendDays:[5,6],prefix:'973',defaultNeed:2
+  features:{requests:'all',planner:'all',logbooks:'all',education:'off',oncall:'all'},neuroSpec:'Neurosurgery',intakeYm:'',halfHist:'2026-11:14',wards:{'2':['11, 12, 41, 42, 413','33, 43, 45, 46, 206'],'3':['11, 12, 41','33, 42, 43, 206','45, 46, 413'],'4':['11, 12, 41, 42, 413','11, 12, 41, 42, 413','33, 43, 45, 46, 206','33, 43, 45, 46, 206']},annualDays:15,sickDays:5,emergencyDays:5,warnLeft:3,capPerMonthDays:7,shiftMonthMax:6,shiftHalfMax:3,wkMonthWarn:2,wkHalfWarn:1,weekendDays:[5,6],prefix:'973',defaultNeed:2,lbBefore:14,lbAfter:14,lbPass:60
 };
 
 /* ============ Small helpers ============ */
@@ -993,7 +994,7 @@ function monthCellText(e,orthFirst,spec){
     }
     if(p.dept==='GS'&&(p.fa||p.fb))w+=' '+(p.fa||'-')+' /'+(p.fb||'-');
     if(p.repeat)w+='*';
-    let t=w;if(p.sub&&(p.dept==='MSS'||p.dept==='ELE'))t+=' ('+p.sub+')';
+    let t=w;if(p.sub&&(p.dept==='MSS'||p.dept==='ELE'||p.dept==='MED'))t+=' ('+p.sub+')';
     if(p.split&&p.dept==='SSS'&&!p.vsub)t+=' until '+p.split;
     if(p.from||p.to)t+=' from '+(p.from||1)+' - '+(p.to||'end');
     return t;
@@ -1030,7 +1031,7 @@ function parsePart(raw){
   const extra=[rest].concat(tail).map(s=>s.trim()).filter(Boolean);
   if(dept==='SSS'&&sub&&!spec){vsub=sub;sub='';}
   note=extra.join(' / ');
-  const out={dept};if(sub&&(dept==='MSS'||dept==='ELE'))out.sub=sub;else if(sub)note=(note?sub+' / '+note:sub);
+  const out={dept};if(sub&&(dept==='MSS'||dept==='ELE'||dept==='MED'))out.sub=sub;else if(sub)note=(note?sub+' / '+note:sub);
   if(note)out.note=note;if(orthFirst)out.orthFirst=true;if(repeat)out.repeat=true;if(spec)out.spec=spec;if(fa)out.fa=fa;if(fb)out.fb=fb;
   if(vsub)out.vsub=vsub;if(from>1)out.from=from;if(to&&to<28)out.to=to;if(split&&dept==='SSS'&&!vsub)out.split=split;
   return out;
@@ -1057,7 +1058,7 @@ function cleanMobile(raw){
   return{phone:pick,flag:pick?'Not an 8-digit number, please check':'No number'};
 }
 
-const APP_VERSION='4.13';
+const APP_VERSION='4.14';
 
 /* the groups a part-time intern rotates with (one row per group in the sheet) */
 function groupsOf(it){
@@ -3320,14 +3321,15 @@ function navItemsBase(){
   const e=E(),dec=myDecisions().length;
   const myRot=(isDualMe()&&(ME.units||[]).length&&!PREVIEW)?[{r:'myrot',t:'My rotation',g:'Home'}]:[];
   if(e.role==='training')return[
-    {r:'overview',t:'Overview',g:'Home'}].concat(myRot,[{r:'rotations',t:'Rotations',g:'Plan'},{r:'oncall',t:'On-call',g:'Plan'},{r:'surgery',t:'Surgical allocation',g:'Plan'},{r:'medalloc',t:'Medical allocation',g:'Plan'},{r:'planner',t:'Rota planner',g:'Plan'},
+    {r:'overview',t:'Overview',g:'Home'}].concat(myRot,[{r:'rotations',t:'Rotations',g:'Plan'},{r:'oncall',t:'On-call',g:'Plan'},{r:'surgery',t:'Allocation',g:'Plan',alt:x=>x==='medalloc'},{r:'planner',t:'Rota planner',g:'Plan'},
     {r:'interns',t:'Interns',g:'People',alt:x=>x.startsWith('intern-')},{r:'coordinators',t:'Coordinators',g:'People',alt:x=>x.startsWith('person-')},
-    {r:'requests',t:'Requests',g:'Requests',badge:dec||''},{r:'checklists',t:'Logbooks',g:'Tracking'},{r:'education',t:'Education',g:'Tracking'},{r:'activity',t:'Activity',g:'Admin'},{r:'setup',t:'Setup',g:'Admin'}]);
+    {r:'requests',t:'Requests',g:'Requests',badge:dec||''},{r:'checklists',t:'Logbooks',g:'Tracking'},{r:'education',t:'Education',g:'Tracking'},{r:'setup',t:'Setup',g:'Admin',alt:x=>x==='activity'}]);
   if(e.role==='coordinator'){
     const a=[{r:'overview',t:'My rotation',g:'Home'}];
     if(!coordSurgOnly())a.push({r:'rotations',t:'Rotations',g:'Plan'});a.push({r:'oncall',t:'On-call rota',g:'Plan'});
-    if(canSurgView())a.push({r:'surgery',t:myUnits().some(u=>['GS','SSS'].includes(u))?'Surgical allocation':(myUnits().includes('ORT')?'Orthopedics':'Neurosurgery'),g:'Plan'});
-    if(canMed())a.push({r:'medalloc',t:'Medical allocation',g:'Plan'});
+    if(canSurgView()&&canMed())a.push({r:'surgery',t:'Allocation',g:'Plan',alt:x=>x==='medalloc'});
+    else{if(canSurgView())a.push({r:'surgery',t:myUnits().some(u=>['GS','SSS'].includes(u))?'Surgical allocation':(myUnits().includes('ORT')?'Orthopedics':'Neurosurgery'),g:'Plan'});
+    if(canMed())a.push({r:'medalloc',t:'Medical allocation',g:'Plan'});}
     if(canPlan())a.push({r:'planner',t:'Rota planner',g:'Plan'});a.push({r:'requests',t:'Approvals',g:'Requests',badge:dec||''},{r:'checklists',t:'Logbooks',g:'Tracking'},{r:'education',t:'Education',g:'Tracking'});return a;
   }
   return[{r:'myyear',t:'My year',g:'Home'},{r:'oncall',t:'On-call',g:'Plan'},{r:'requests',t:'My requests',g:'Requests',badge:dec||''},{r:'checklists',t:'My logbooks',g:'Tracking'},{r:'education',t:'Education',g:'Tracking'}];
@@ -3665,8 +3667,8 @@ function placeDetail(it,date){
   const ym=ymOf(date),e=entryAt(it,ym),u=placementAt(it,date,S.surgery[it.id]);
   if(!e||!u)return'';
   const sg=S.surgery[it.id]||{};
-  {const pt=partAt(e,+date.slice(8,10));if(pt){if(pt.dept==='SSS'&&pt.vsub)return pt.vsub;if(pt.dept==='GS'&&(pt!==e||isVisitor(it)))return pt.fa?'Firm '+pt.fa:'';if(pt.dept==='MSS'&&pt.sub)return pt.sub;}}
-  if(e.dept==='MSS'&&e.sub)return e.sub;
+  {const pt=partAt(e,+date.slice(8,10));if(pt){if(pt.dept==='SSS'&&pt.vsub)return pt.vsub;if(pt.dept==='GS'&&(pt!==e||isVisitor(it)))return pt.fa?'Firm '+pt.fa:'';if((pt.dept==='MSS'||pt.dept==='MED')&&pt.sub)return pt.sub;}}
+  if((e.dept==='MSS'||e.dept==='MED')&&e.sub)return e.sub;
   if(e.dept==='SSS'&&u==='NEURO')return CFG.neuroSpec||'Neurosurgery';
   if(e.dept==='SSS'&&u==='ORT')return'Orthopedics';
   if(e.dept==='SSS'&&sg.spec)return sg.spec;
@@ -3950,7 +3952,7 @@ function paintPartPE(){
   const seen={};
   const rows=PE.plan.map((e,i)=>{
     const first=!seen[e.ym];seen[e.ym]=1;
-    const dl=e.dept==='SSS'?'<input type="text" list="pe-specs" data-pe4="'+i+'" data-k="vsub" value="'+esc(e.vsub||'')+'" placeholder="Specialty" aria-label="Specialty">':e.dept==='MSS'||e.dept==='ELE'?'<input type="text" data-pe4="'+i+'" data-k="sub" value="'+esc(e.sub||'')+'" placeholder="'+(e.dept==='ELE'?'Elective':'Subspecialty')+'" aria-label="Detail">':e.dept==='GS'?'<select data-pe4="'+i+'" data-k="fa" aria-label="Firm"><option value="">Firm not set</option>'+FIRMS.map(f=>'<option value="'+f+'"'+(e.fa===f?' selected':'')+'>Firm '+f+'</option>').join('')+'</select>':'';
+    const dl=e.dept==='SSS'?'<input type="text" list="pe-specs" data-pe4="'+i+'" data-k="vsub" value="'+esc(e.vsub||'')+'" placeholder="Specialty" aria-label="Specialty">':e.dept==='MSS'||e.dept==='ELE'||e.dept==='MED'?'<input type="text" data-pe4="'+i+'" data-k="sub" value="'+esc(e.sub||'')+'" placeholder="'+(e.dept==='ELE'?'Elective':e.dept==='MED'?'Unit':'Subspecialty')+'" aria-label="Detail">':e.dept==='GS'?'<select data-pe4="'+i+'" data-k="fa" aria-label="Firm"><option value="">Firm not set</option>'+FIRMS.map(f=>'<option value="'+f+'"'+(e.fa===f?' selected':'')+'>Firm '+f+'</option>').join('')+'</select>':'';
     return'<tr><td>'+(first?fmtYm(e.ym):'<span class="muted small">same month</span>')+'</td><td><select data-pe-dept="'+i+'" aria-label="Rotation for '+fmtYm(e.ym)+'"><option value="">Not with us</option>'+BLOCKS.concat(['OTHER']).map(b=>'<option value="'+b+'"'+(e.dept===b?' selected':'')+'>'+BLOCK_NAME[b]+'</option>').join('')+'</select></td><td>'+(e.dept?dl+'<div class="dr"><input type="number" class="dnum" min="1" max="31" data-pe4="'+i+'" data-k="from" value="'+(e.from||'')+'" placeholder="from" aria-label="From day"> <span class="muted">to</span> <input type="number" class="dnum" min="1" max="31" data-pe4="'+i+'" data-k="to" value="'+(e.to||'')+'" placeholder="end" aria-label="To day"></div>':'')+'</td><td>'+(e.dept?'<select data-pe-g="'+i+'" aria-label="Group for '+fmtYm(e.ym)+'"><option value="">No group</option>'+GROUPS.map(g=>'<option value="'+g+'"'+(e.g===g?' selected':'')+'>'+grpLabel(g)+'</option>').join('')+'</select>':'')+'</td><td>'+(e.dept?'<input type="text" data-pe-note="'+i+'" value="'+esc(e.note||'')+'" placeholder="Note" aria-label="Note for '+fmtYm(e.ym)+'">':'')+'</td><td>'+(e.dept?'<button class="btn sm" data-act="pe-more" data-i="'+i+'" title="Add another placement in this month" aria-label="Add another placement in '+fmtYm(e.ym)+'">+</button>':'')+'</td></tr>';
   }).join('');
   $('modal').querySelector('.modal').innerHTML='<h2>Months with us: '+esc(it.name)+' '+affilTag(affilOf(it))+'</h2><p class="hint" style="margin-top:0">A visiting schedule has only the months this intern spends with us, so the 12-month pattern does not apply. Give the days when the placement covers part of a month, and use + to add a second placement in the same month. In the sheet this reads, for example, “Surg SMC (Urology) from 1 - 22”.</p><datalist id="pe-specs">'+visitSpecs().map(x=>'<option value="'+esc(x)+'">').join('')+'</datalist><div class="scroll" style="max-height:52vh"><table class="tbl"><thead><tr><th>Month</th><th>Rotation</th><th>Detail and days</th><th>Group</th><th>Note</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div><div id="pe-msg"></div><div class="foot"><button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="pe-save">Save months</button></div>';
@@ -3983,6 +3985,14 @@ document.addEventListener('change',ev=>{const t=ev.target;if(!t||!t.dataset||t.d
 /* ===================== version 4.7 additions ===================== */
 /* ---------- change log (Training, Setup page) ---------- */
 const CHANGELOG=[
+ {v:'4.14',t:'New Setup page, Medicine units, export and clear all data',items:[
+  'Setup has a section menu (General, Calendar, Leave, On-call, Lists, Logbooks, Access, Data, Activity log, About) and one Save setup button. Unsaved changes are kept if you leave the page and can be discarded.',
+  'Medicine now has its own units (Pulmonology, General medicine), editable in Setup under Lists. A Medicine month can be split in two halves, like Medical subspecialty.',
+  'Surgical and Medical allocation are one Allocation page with two tabs. The Medical tab shows Medicine units above and Medical subspecialty units below, each with a red Not assigned section.',
+  'Logbook window days and the pass mark are set in Setup.',
+  'Data section: export everything to one Excel workbook, and clear all data (an Excel backup downloads first and you type DELETE to confirm).',
+  'The Activity page moved into Setup as Activity log.'
+ ]},
  {v:'4.13',t:'Logbooks, leave rules, holidays, elective requests, allocation pages',items:[
   'App renamed SMC Internship Program. Feature switches (Setup) are controlled by the app developer.',
   'Six logbooks (Medicine, Surgery, Pediatrics, OBG, Emergency, Elective). Each opens 2 weeks before its last month ends and closes 2 weeks after. Interns see Pass or Fail only. Training can allow a late upload. The old ticking checklist is gone.',
@@ -7073,7 +7083,7 @@ const LB_IDS=Object.keys(LBG);
 const lbUnitsOf=g=>(LBG[g]||{units:[]}).units;
 const canReviewLb=g=>isTr()||(E().role==='coordinator'&&myUnits().some(u=>lbUnitsOf(g).includes(u)));
 function lbMonths(it,g){const bl=LBG[g].blocks,ms=[];(it.plan||[]).forEach(e=>{if(bl.includes(e.dept)||(e.more||[]).some(p=>bl.includes(p.dept)))ms.push(e.ym);});return ms.sort();}
-function lbWin(it,g){const ms=lbMonths(it,g);if(!ms.length)return null;const last=ms[ms.length-1],end=last+'-'+pad(dim(last));return{first:ms[0],run:ms,end,open:addDays(end,-14),close:addDays(end,14)};}
+function lbWin(it,g){const ms=lbMonths(it,g);if(!ms.length)return null;const last=ms[ms.length-1],end=last+'-'+pad(dim(last));return{first:ms[0],run:ms,end,open:addDays(end,-(Number(CFG.lbBefore)>=0?Number(CFG.lbBefore):14)),close:addDays(end,Number(CFG.lbAfter)>=0?Number(CFG.lbAfter):14)};}
 function lbState(it,g){
   const win=lbWin(it,g);if(!win)return{k:'none'};
   const lb=S.logbooks[lbId(it.id,g)],t=todayStr(),has=lb&&lb.fileId;
@@ -7158,7 +7168,7 @@ function lbModal(iid,g){
   }else h+='<div class="foot"><button class="btn" data-act="close-modal">Close</button></div>';
   openModal(h,false,()=>{lbCalc();});
 }
-function lbCalc(){const t=$('lb-tot');if(!t)return;const sc=lbRead(),d=Number(($('lb-ded')||{}).value)||0,v=Math.max(0,Math.round((lbTotalC(sc)-d)*10)/10);t.textContent=v;const p=$('lb-pf');if(p)p.textContent=v>=60?'(Pass)':'(Fail)';}
+function lbCalc(){const t=$('lb-tot');if(!t)return;const sc=lbRead(),d=Number(($('lb-ded')||{}).value)||0,v=Math.max(0,Math.round((lbTotalC(sc)-d)*10)/10);t.textContent=v;const p=$('lb-pf');if(p)p.textContent=v>=(Number(CFG.lbPass)>0?Number(CFG.lbPass):60)?'(Pass)':'(Fail)';}
 Object.assign(ACT,{
   'lb-open':el=>lbModal(el.dataset.i,el.dataset.b),
   'lb-allow':async el=>{try{await call('lbAllow',{internId:el.dataset.i,block:el.dataset.b,allow:el.dataset.v==='1'});await loadAll();closeModal();toast(el.dataset.v==='1'?'Late upload allowed.':'Withdrawn.');}catch(err){toast(err.message);}},
@@ -7383,7 +7393,7 @@ function viewRotations(){
   let body='';
   if(med){
     const a=rtRowsFor('MED',ym),b=rtRowsFor('MSS',ym);
-    body+='<h2 style="margin:14px 0 4px">Medicine <span class="cnt small muted">'+plural(a.length,'intern')+'</span></h2>'+rtTable(a,ym)+'<h2 style="margin:18px 0 4px">Medical subspecialty <span class="cnt small muted">'+plural(b.length,'intern')+'</span></h2>'+rtTable(b,ym,'Subspecialty');
+    body+='<h2 style="margin:14px 0 4px">Medicine <span class="cnt small muted">'+plural(a.length,'intern')+'</span></h2>'+rtTable(a,ym,'Unit')+'<h2 style="margin:18px 0 4px">Medical subspecialty <span class="cnt small muted">'+plural(b.length,'intern')+'</span></h2>'+rtTable(b,ym,'Subspecialty');
   }
   others.forEach(u=>{const r=rtRowsFor(u,ym);body+='<h2 style="margin:14px 0 4px">'+esc(UNIT_NAME[u]||BLOCK_NAME[u]||u)+' <span class="cnt small muted">'+plural(r.length,'intern')+'</span></h2>'+rtTable(r,ym);});
   if(!body)body=emptyBox('Your allocation page shows your interns.');
@@ -7391,54 +7401,68 @@ function viewRotations(){
 }
 ACT['rt-month']=el=>{const n=+el.dataset.n;UI.rtYm=n===0?ymOf(todayStr()):ymAdd(UI.rtYm||ymOf(todayStr()),n);};
 
-/* ---------- Medical allocation ---------- */
+/* ---------- Medical allocation: Medicine units (MED) and Medical subspecialty units (MSS) ---------- */
+const MA_LIST=u=>u==='MED'?(CFG.medUnits||[]):(CFG.medSubs||[]);
+const MA_WORD=u=>u==='MED'?'unit':'subspecialty';
 function maHalf(){const ym=UI.maYm,cur=ymOf(todayStr());if(UI.maHalf===1||UI.maHalf===2)return UI.maHalf;return ym===cur&&+todayStr().slice(8,10)>halfDay(ym)?2:1;}
-function maRows(ym,h){
-  const out=[];
+function maRows(ym,h,unit){
+  unit=unit||'MSS';const out=[],list=MA_LIST(unit);
   Object.values(S.interns).forEach(it=>{
     const e=entryAt(it,ym);if(!e)return;const single=entryParts(e).length===1;
-    rtParts(it,ym,'MSS').forEach((x,i)=>{if(x.to<h.a||x.from>h.b)return;
-      out.push({it,sub:x.p.sub||'',from:x.from,to:x.to,partial:x.from>h.a||x.to<h.b,single,idx:entryParts(e).indexOf(x.p)});});
+    rtParts(it,ym,unit).forEach((x,i)=>{if(x.to<h.a||x.from>h.b)return;
+      let sub=x.p.sub||'';if(unit==='MED'&&sub&&!list.includes(sub))sub='';
+      out.push({it,sub,from:x.from,to:x.to,partial:x.from>h.a||x.to<h.b,single,idx:entryParts(e).indexOf(x.p),unit});});
   });
   return out.sort((a,b)=>a.it.name.localeCompare(b.it.name));
 }
-async function maSet(id,ym,idx,sub){
-  const it=S.interns[id];
+async function maSet(id,ym,idx,sub,unit){
+  unit=unit||'MSS';const it=S.interns[id];
   await mut('interns',id,b=>({...b,plan:b.plan.map(x=>{if(x.ym!==ym)return x;const y=JSON.parse(JSON.stringify(x));if(idx===0){if(sub)y.sub=sub;else delete y.sub;}else if(y.more&&y.more[idx-1]){if(sub)y.more[idx-1].sub=sub;else delete y.more[idx-1].sub;}return y;})}));
-  logEv('Set the medical subspecialty of '+it.name+' for '+fmtYm(ym));
+  logEv('Set the medical '+MA_WORD(unit)+' of '+it.name+' for '+fmtYm(ym));
   const now=entryAt(S.interns[id]||{},ym);const part=now&&entryParts(now)[idx];
   if(!part||(part.sub||'')!==(sub||''))openModal('<h2>Not saved</h2><p>The change for '+esc(it.name)+' was not saved. Please try again.</p><div class="foot"><button class="btn pri" data-act="close">OK</button></div>');
 }
 function maOptions(r){
-  const list=CFG.medSubs.slice();if(r.sub&&!list.includes(r.sub))list.push(r.sub);
+  const list=MA_LIST(r.unit).slice();if(r.unit!=='MED'&&r.sub&&!list.includes(r.sub))list.push(r.sub);
   return'<option value=""'+(r.sub?'':' selected')+'>Not assigned</option>'+list.map(x=>'<option value="'+esc(x)+'"'+(r.sub===x?' selected':'')+'>'+esc(x)+'</option>').join('');
 }
-function maTable(title,rows,ym,h,edit,red){
+function maTable(title,rows,ym,h,edit,red,unit){
   let n=0;
   const body=rows.length?rows.map(r=>{
     const lv=saLeaveRanges(r.it,ym,h).join(', '),sp=rtSplitNote(r.from,r.to,ym);
-    return'<tr><td class="no">'+(++n)+'</td><td><b>'+internLink(r.it.id)+'</b>'+(isVisitor(r.it)?' <span class="tag mute">'+esc(affilOf(r.it))+'</span>':'')+(sp?' <span class="small muted">'+esc(sp)+'</span>':'')+'</td><td class="small">'+esc(lv)+'</td><td class="tel">'+esc(r.it.phone||'')+'</td><td>'+(edit?'<select data-masel="'+r.it.id+'" data-idx="'+r.idx+'" aria-label="Subspecialty for '+esc(r.it.name)+'">'+maOptions(r)+'</select> <button class="btn sm" data-act="ma-split" data-id="'+r.it.id+'">'+(r.single?'Split':'Edit split')+'</button>':esc(r.sub||'Not assigned'))+'</td></tr>';}).join(''):'<tr><td colspan="5" class="muted">Nobody</td></tr>';
-  return'<section class="alb" style="margin-bottom:14px'+(red&&rows.length?';border-left:4px solid var(--bad,#c0392b);padding-left:8px':'')+'"><div class="bh"><b'+(red&&rows.length?' style="color:var(--bad,#c0392b)"':'')+'>'+esc(title)+'</b> <span class="cnt small muted">'+plural(rows.length,'intern')+'</span></div><div class="scroll"><table class="tbl"><thead><tr><th>No.</th><th>Name</th><th>Notes</th><th>Tel</th><th>Subspecialty</th></tr></thead><tbody>'+body+'</tbody></table></div></section>';
+    return'<tr><td class="no">'+(++n)+'</td><td><b>'+internLink(r.it.id)+'</b>'+(isVisitor(r.it)?' <span class="tag mute">'+esc(affilOf(r.it))+'</span>':'')+(sp?' <span class="small muted">'+esc(sp)+'</span>':'')+'</td><td class="small">'+esc(lv)+'</td><td class="tel">'+esc(r.it.phone||'')+'</td><td>'+(edit?'<select data-masel="'+r.it.id+'" data-idx="'+r.idx+'" data-unit="'+unit+'" aria-label="'+(unit==='MED'?'Unit':'Subspecialty')+' for '+esc(r.it.name)+'">'+maOptions(r)+'</select> <button class="btn sm" data-act="ma-split" data-id="'+r.it.id+'" data-u="'+unit+'">'+(r.single?'Split':'Edit split')+'</button>':esc(r.sub||'Not assigned'))+'</td></tr>';}).join(''):'<tr><td colspan="5" class="muted">Nobody</td></tr>';
+  return'<section class="alb" style="margin-bottom:14px'+(red&&rows.length?';border-left:4px solid var(--bad,#c0392b);padding-left:8px':'')+'"><div class="bh"><b'+(red&&rows.length?' style="color:var(--bad,#c0392b)"':'')+'>'+esc(title)+'</b> <span class="cnt small muted">'+plural(rows.length,'intern')+'</span></div><div class="scroll"><table class="tbl"><thead><tr><th>No.</th><th>Name</th><th>Notes</th><th>Tel</th><th>'+(unit==='MED'?'Unit':'Subspecialty')+'</th></tr></thead><tbody>'+body+'</tbody></table></div></section>';
+}
+function maPart(unit,heading,ym,h,edit){
+  const rows=maRows(ym,h,unit);
+  const subs=MA_LIST(unit).slice();if(unit!=='MED')rows.forEach(r=>{if(r.sub&&!subs.includes(r.sub))subs.push(r.sub);});
+  const na=rows.filter(r=>!r.sub);
+  return'<h2 style="margin:18px 0 6px">'+esc(heading)+' <span class="cnt small muted">'+plural(rows.length,'intern')+'</span></h2>'+
+   (rows.length?(na.length?maTable('Not assigned',na,ym,h,edit,true,unit):'')+subs.map(sp=>maTable(sp,rows.filter(r=>r.sub===sp),ym,h,edit,false,unit)).join(''):'<p class="muted" style="margin:0 0 10px">Nobody in this half.</p>');
+}
+function alTabs(active){
+  const tr=isTr(),s=canSurgView(),m=canMed();if(!(s&&m))return'';
+  return'<div class="seg" style="margin-bottom:10px"><a class="'+(active==='s'?'on':'')+'" href="#surgery" style="text-decoration:none">Surgical</a><a class="'+(active==='m'?'on':'')+'" href="#medalloc" style="text-decoration:none">Medical</a></div>';
 }
 function viewMedAlloc(){
-  const ym=UI.maYm||(UI.maYm=ymOf(todayStr())),edit=canMed(),hn=maHalf(),hs=[{n:1,a:1,b:halfDay(ym)},{n:2,a:halfDay(ym)+1,b:dim(ym)}],h=hs[hn-1],rows=maRows(ym,h);
+  const ym=UI.maYm||(UI.maYm=ymOf(todayStr())),edit=canMed(),hn=maHalf(),hs=[{n:1,a:1,b:halfDay(ym)},{n:2,a:halfDay(ym)+1,b:dim(ym)}],h=hs[hn-1];
   const nav='<span class="mnav"><button class="btn" data-act="ma-month" data-n="-1" aria-label="Previous month">‹</button><button class="btn mlabel" data-act="ma-month" data-n="0" title="Back to this month">'+fmtYm(ym)+'</button><button class="btn" data-act="ma-month" data-n="1" aria-label="Next month">›</button></span>';
   const seg='<div class="seg">'+hs.map(x=>'<button class="'+(hn===x.n?'on':'')+'" data-act="ma-half" data-v="'+x.n+'">'+(x.n===1?'1st':'2nd')+' half · '+pad(x.a)+'–'+pad(x.b)+'</button>').join('')+'</div>';
-  const subs=CFG.medSubs.slice();rows.forEach(r=>{if(r.sub&&!subs.includes(r.sub))subs.push(r.sub);});
-  const na=rows.filter(r=>!r.sub);
   const vis=edit&&typeof visSwitch==='function'?visSwitch('m','',ym):'';
-  return head('Medical allocation','Interns on Medical subspecialty, by subspecialty.','')+'<div class="bar">'+nav+seg+'<span class="grow"></span>'+vis+'</div>'+
-   (na.length?maTable('Not assigned',na,ym,h,edit,true):'')+subs.map(sp=>maTable(sp,rows.filter(r=>r.sub===sp),ym,h,edit,false)).join('')+
-   (rows.length?'':emptyBox('Nobody is on Medical subspecialty in this half.'));
+  const none=!maRows(ym,h,'MED').length&&!maRows(ym,h,'MSS').length;
+  return head('Allocation','Medical: Medicine units and Medical subspecialty units.','')+alTabs('m')+'<div class="bar">'+nav+seg+'<span class="grow"></span>'+vis+'</div>'+
+   maPart('MED','Medicine units',ym,h,edit)+maPart('MSS','Medical subspecialty units',ym,h,edit)+
+   (none?emptyBox('Nobody is on Medicine or Medical subspecialty in this half.'):'');
 }
-function maSplitOpen(id){
+function maSplitOpen(id,unit){
+  unit=unit||'MSS';
   const ym=UI.maYm,it=S.interns[id],e=entryAt(it,ym);if(!e)return;
-  const parts=rtParts(it,ym,'MSS'),dm=dim(ym),h=halfDay(ym);
+  const parts=rtParts(it,ym,unit),dm=dim(ym),h=halfDay(ym);
   const a=parts[0]||{p:{},from:1,to:dm},b=parts[1];
-  const split=parts.length>1,day=split?a.to:h;
-  const opt=(v)=>'<option value=""'+(v?'':' selected')+'>Not assigned</option>'+CFG.medSubs.map(x=>'<option value="'+esc(x)+'"'+(v===x?' selected':'')+'>'+esc(x)+'</option>').join('');
-  openModal('<h2>Split the month · '+esc(it.name)+'</h2><p class="hint" style="margin-top:0">'+esc(fmtYm(ym))+'. Give each part its own subspecialty.</p>'+
-   '<label for="ms-a">First part</label><select id="ms-a" style="width:100%">'+opt(a.p.sub||'')+'</select>'+
+  const split=parts.length>1,day=split?a.to:h,w=unit==='MED'?'unit':'subspecialty';
+  const opt=(v)=>'<option value=""'+(v?'':' selected')+'>Not assigned</option>'+MA_LIST(unit).map(x=>'<option value="'+esc(x)+'"'+(v===x?' selected':'')+'>'+esc(x)+'</option>').join('');
+  openModal('<h2>Split the month · '+esc(it.name)+'</h2><p class="hint" style="margin-top:0">'+esc(fmtYm(ym))+'. Give each part its own '+w+'.</p>'+
+   '<input type="hidden" id="ms-u" value="'+unit+'"><label for="ms-a">First part</label><select id="ms-a" style="width:100%">'+opt(a.p.sub||'')+'</select>'+
    '<label for="ms-d">Last day of the first part</label><input type="number" id="ms-d" min="1" max="'+(dm-1)+'" value="'+day+'" style="width:100px">'+
    '<label for="ms-b">Second part</label><select id="ms-b" style="width:100%">'+opt(split&&b?b.p.sub||'':a.p.sub||'')+'</select>'+
    '<div class="foot"><button class="btn" data-act="close">Cancel</button>'+(split?'<button class="btn" data-act="ma-unsplit" data-id="'+id+'">Make it one part</button>':'')+'<button class="btn pri" data-act="ma-split-go" data-id="'+id+'">Save</button></div>');
@@ -7446,20 +7470,20 @@ function maSplitOpen(id){
 Object.assign(ACT,{
   'ma-month':el=>{const n=+el.dataset.n;UI.maYm=n===0?ymOf(todayStr()):ymAdd(UI.maYm||ymOf(todayStr()),n);},
   'ma-half':el=>{UI.maHalf=+el.dataset.v;},
-  'ma-split':el=>maSplitOpen(el.dataset.id),
+  'ma-split':el=>maSplitOpen(el.dataset.id,el.dataset.u),
   'ma-split-go':async el=>{
-    const id=el.dataset.id,ym=UI.maYm,d=Math.round(Number($('ms-d').value)),a=$('ms-a').value,b=$('ms-b').value,dm=dim(ym);
+    const id=el.dataset.id,ym=UI.maYm,d=Math.round(Number($('ms-d').value)),a=$('ms-a').value,b=$('ms-b').value,dm=dim(ym),unit=($('ms-u')||{}).value||'MSS';
     if(!(d>=1&&d<dm))return toast('The first part must end before the last day.');
     closeModal();
-    await mut('interns',id,x=>({...x,plan:x.plan.map(en=>{if(en.ym!==ym)return en;const y={ym};['note','repeat','g'].forEach(k=>{if(en[k])y[k]=en[k];});y.dept='MSS';if(a)y.sub=a;if(d<dm)y.to=d;y.more=[Object.assign({dept:'MSS',from:d+1},b?{sub:b}:{})];return y;})}));
-    logEv('Split the medical subspecialty month of '+S.interns[id].name);
+    await mut('interns',id,x=>({...x,plan:x.plan.map(en=>{if(en.ym!==ym)return en;const y={ym};['note','repeat','g'].forEach(k=>{if(en[k])y[k]=en[k];});y.dept=unit;if(a)y.sub=a;if(d<dm)y.to=d;y.more=[Object.assign({dept:unit,from:d+1},b?{sub:b}:{})];return y;})}));
+    logEv('Split the medical month of '+S.interns[id].name);
   },
   'ma-unsplit':async el=>{
     const id=el.dataset.id,ym=UI.maYm;closeModal();
     await mut('interns',id,x=>({...x,plan:x.plan.map(en=>{if(en.ym!==ym)return en;const y=JSON.parse(JSON.stringify(en));delete y.more;delete y.to;delete y.from;return y;})}));
   }
 });
-document.addEventListener('change',ev=>{const t=ev.target;if(t&&t.dataset&&t.dataset.masel){maSet(t.dataset.masel,UI.maYm,+t.dataset.idx,t.value);}});
+document.addEventListener('change',ev=>{const t=ev.target;if(t&&t.dataset&&t.dataset.masel){maSet(t.dataset.masel,UI.maYm,+t.dataset.idx,t.value,t.dataset.unit);}});
 function viewMedAllocRoute(){return viewMedAlloc();}
 function visCan(kind,unit){return isTr()||(kind==='r'?canRota(unit):kind==='m'?canMed():canSurg());}
 function visSwitch(kind,unit,ym){
@@ -7530,10 +7554,184 @@ function viewAllocation(){
     const list=role==='ORT'?ort:neu,title=role==='ORT'?'Orthopedics':(CFG.neuroSpec||'Neurosurgery');
     html=alSection(title,alTable(alBlock(title,list,'-',ym,h,false,1,''),'Unit'),plural(list.length,'intern'));
   }
-  return head(full?'Surgical allocation':(role==='ORT'?'Orthopedics':'Neurosurgery'),full?'One page, laid out like the allocation sheet. Visiting interns are counted in the firms and sub-specialties.':'Your interns in each half of the month.','')+
-   '<div class="bar">'+tabs+nav+halfSeg+'<span class="grow"></span>'+(edit?visSwitch('a','',ym):'')+btns+'</div>'+
+  return head(full?'Allocation':(role==='ORT'?'Orthopedics':'Neurosurgery'),full?'Surgical: one page, laid out like the allocation sheet. Visiting interns are counted in the firms and sub-specialties.':'Your interns in each half of the month.','')+
+   (full?alTabs('s'):'')+'<div class="bar">'+tabs+nav+halfSeg+'<span class="grow"></span>'+(edit?visSwitch('a','',ym):'')+btns+'</div>'+
    (warn.length?'<div class="alwarn">⚠ '+warn.map(esc).join(' · ')+'</div>':'')+
    '<div class="altitle">'+esc(saTitle(ym,h))+'</div><div class="alsheet">'+html+'</div>';
+}
+
+/* ===== v4.14 Setup overhaul: section menu, one Save, Data section (export, clear all) ===== */
+(function(){const st=document.createElement('style');st.id='setupcss';st.textContent=
+'.setlay{display:grid;grid-template-columns:190px minmax(0,1fr);gap:16px;align-items:start}'+
+'.setmenu{position:sticky;top:8px;border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:8px 6px}'+
+'.setmenu .sg{font-size:11px;letter-spacing:.04em;color:var(--ink3);padding:10px 10px 3px}'+
+'.setmenu button{display:flex;justify-content:space-between;align-items:center;width:100%;border:0;background:none;text-align:left;padding:8px 10px;font:inherit;border-radius:8px;color:var(--ink2);cursor:pointer}'+
+'.setmenu button.on{background:var(--accent-soft);color:var(--accent-ink);font-weight:600}'+
+'.setmenu .sb{font-size:11px;background:var(--bad-bg);color:var(--bad);border-radius:9px;padding:0 6px}'+
+'.setsel{display:none;width:100%;margin-bottom:10px}'+
+'.setdirty[hidden],#set-discard[hidden]{display:none!important}'+
+'.setsec{display:none}.setsec.on{display:block}'+
+'.setrow{display:grid;grid-template-columns:minmax(0,1fr) 120px;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}'+
+'.setrow:last-child{border-bottom:0}.setrow input{width:100%}.setrow .hint{margin:2px 0 0}'+
+'.setdirty{color:var(--warn);font-size:13px;margin-right:6px}'+
+'.lechip{display:inline-flex;align-items:center;gap:4px;background:var(--surface2);border:1px solid var(--line);border-radius:8px;padding:3px 4px 3px 9px;margin:3px 5px 3px 0}'+
+'.lechip button{border:0;background:none;cursor:pointer;color:var(--ink3);font-size:16px;line-height:1;padding:0 4px}'+
+'.dzone{border:1px solid var(--bad);border-radius:12px;padding:12px 14px}'+
+'@media(max-width:760px){.setlay{grid-template-columns:1fr}.setmenu{display:none}.setsel{display:block}.setrow{grid-template-columns:minmax(0,1fr) 96px}}';
+document.head.appendChild(st);})();
+
+const SET_SECS=[
+ {g:'General',items:[{k:'general',t:'General'},{k:'calendar',t:'Calendar'}]},
+ {g:'Rules',items:[{k:'leave',t:'Leave'},{k:'oncall',t:'On-call'}]},
+ {g:'Lists',items:[{k:'lists',t:'Lists'},{k:'logbooks',t:'Logbooks'}]},
+ {g:'Access and data',items:[{k:'access',t:'Access'},{k:'data',t:'Data'},{k:'activity',t:'Activity log'},{k:'about',t:'About'}]}
+];
+function setCalBadge(){const r=(S.holRules||[]).filter(x=>x.kind==='islamic'),t=todayStr();return r.filter(x=>!x.from&&(x.ax||'')>=addDays(t,-30)).length;}
+function setRow(label,hint,html){return'<div class="setrow"><div><b style="font-weight:500">'+label+'</b>'+(hint?'<p class="hint">'+hint+'</p>':'')+'</div><div>'+html+'</div></div>';}
+function setNum(id,label,v,hint){return setRow(label,hint,'<input type="number" min="0" id="'+id+'" value="'+esc(String(v))+'">');}
+function leEditor(id,items,help){
+  return'<div class="le" data-le="'+id+'"><textarea id="'+id+'" hidden>'+esc(items.join('\n'))+'</textarea><div class="lechips" id="'+id+'-chips">'+leChips(items,id)+'</div>'+
+  '<div style="display:flex;gap:6px;margin-top:6px;max-width:360px"><input type="text" id="'+id+'-new" placeholder="Add an item" aria-label="Add an item"><button class="btn sm" data-act="le-add" data-t="'+id+'">Add</button></div>'+(help?'<p class="hint">'+help+'</p>':'')+'</div>';
+}
+function leChips(items,id){return items.length?items.map((x,i)=>'<span class="lechip">'+esc(x)+'<button type="button" data-act="le-del" data-t="'+id+'" data-i="'+i+'" aria-label="Remove '+esc(x)+'">×</button></span>').join(''):'<span class="muted small">Nothing yet.</span>';}
+function leItems(id){const t=document.getElementById(id);return t?t.value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean):[];}
+function leSet(id,items){const t=document.getElementById(id);if(!t)return;t.value=items.join('\n');const c=document.getElementById(id+'-chips');if(c)c.innerHTML=leChips(items,id);setDirty();}
+
+function setSecHtml(k){
+  const c=CFG;
+  if(k==='general'){
+    const total=BLOCKS.reduce((s,b)=>s+(c.pattern[b]||0),0);
+    const pat=BLOCKS.map(b=>'<tr><td>'+chip(b,BLOCK_NAME[b])+'</td><td><input type="number" min="0" max="12" id="cf-pat-'+b+'" value="'+c.pattern[b]+'" style="width:80px" aria-label="Months of '+esc(BLOCK_NAME[b])+'"></td><td><input type="number" min="0" id="cf-min-'+b+'" value="'+(c.min[b]||0)+'" style="width:80px" aria-label="Minimum interns on '+esc(BLOCK_NAME[b])+'"></td></tr>').join('');
+    return'<section class="panel"><h2>Intake</h2>'+
+      setRow('Intake start month','Every new intern starts here. Empty means the current month.','<input type="month" id="cf-intake" value="'+esc(c.intakeYm||'')+'">')+
+      setRow('Phone country code to ignore','Removed from contact numbers when matching.','<input type="text" id="cf-prefix" value="'+esc(c.prefix)+'">')+'</section>'+
+      '<section class="panel" style="margin-top:14px"><h2>Rotation pattern</h2><p class="hint" style="margin-top:0">Months per rotation in each intern’s year (now '+total+' in total). Plans that do not match are rejected, so change this only when the program changes.</p><table class="tbl"><thead><tr><th>Rotation</th><th>Months</th><th>Minimum interns</th></tr></thead><tbody>'+pat+'</tbody></table></section>';
+  }
+  if(k==='calendar'){
+    const hp=holPanel().replace('<h2 style="margin-top:20px">Who can sign in</h2>','')+'</section>';
+    return'<section class="panel"><h2>Weekend days</h2><div>'+DAYS.map((d,i)=>'<label class="inline"><input type="checkbox" name="cf-wk" value="'+i+'"'+(c.weekendDays.includes(i)?' checked':'')+'>'+d+'</label>').join('')+'</div><p class="hint">Holidays below save as soon as you change them. They do not need “Save setup”.</p></section><div style="margin-top:14px">'+hp+'</div>';
+  }
+  if(k==='leave')return'<section class="panel"><h2>Allowances <span class="muted small">· calendar days</span></h2>'+
+    setNum('cf-sick','Sick leave','' +c.sickDays,'Extra days count as emergency.')+setNum('cf-emerg','Emergency leave',c.emergencyDays,'Extra days count as annual.')+setNum('cf-annual','Annual leave',c.annualDays,'More than this needs Training approval.')+'</section>'+
+    '<section class="panel" style="margin-top:14px"><h2>Warnings and limits</h2>'+setNum('cf-wleft','Warn when annual days left are at most',c.warnLeft,'Shown to the intern and to Training.')+setNum('cf-cap','Annual days per month of a rotation',c.capPerMonthDays,'')+'</section>';
+  if(k==='oncall')return'<section class="panel"><h2>Strict limits <span class="muted small">· block saving the rota</span></h2>'+setNum('cf-smax','Most on-calls in a month',c.shiftMonthMax)+setNum('cf-hmax','Most on-calls in each half of a split month',c.shiftHalfMax)+'</section>'+
+    '<section class="panel" style="margin-top:14px"><h2>Warnings <span class="muted small">· allowed with a warning</span></h2>'+setNum('cf-wmax','Weekend and holiday days in a month',c.wkMonthWarn)+setNum('cf-whmax','Weekend and holiday days in each half',c.wkHalfWarn)+'</section>'+
+    '<section class="panel" style="margin-top:14px"><h2>Planning</h2>'+setNum('cf-need','Interns needed per day',c.defaultNeed,'Suggested when planning.')+setNum('cf-half','Last day of the first half',halfDay(ymOf(todayStr())),'Used for surgical splits and General surgery halves.')+
+    '<h3 style="margin:14px 0 4px;font-size:15px">Surgical wards by position</h3><p class="hint" style="margin-top:0">One line per position, first position first. Used for 2, 3 and 4 interns on a day.</p>'+['2','3','4'].map(n=>'<label for="cf-w'+n+'">'+n+' interns</label><textarea id="cf-w'+n+'" rows="'+n+'">'+esc(((c.wards||{})[n]||[]).join('\n'))+'</textarea>').join('')+'</section>';
+  if(k==='lists')return'<section class="panel"><h2>Medicine units</h2>'+leEditor('cf-mu',c.medUnits||[],'Interns on Medicine are placed in one of these. Removing a unit moves its interns to Not assigned.')+'</section>'+
+    '<section class="panel" style="margin-top:14px"><h2>Medical subspecialties</h2>'+leEditor('cf-sub',c.medSubs)+'</section>'+
+    '<section class="panel" style="margin-top:14px"><h2>Surgical subspecialties</h2>'+leEditor('cf-spec',c.surgSpecs)+setRow('Subspecialty with its own coordinators and rota','Must match its name in the list above. Interns doing it are placed on their own rota.','<input type="text" id="cf-neuro" value="'+esc(c.neuroSpec||'')+'">')+'</section>'+
+    '<section class="panel" style="margin-top:14px"><h2>Electives interns can choose</h2>'+leEditor('cf-ele',c.electives)+'</section>';
+  if(k==='logbooks')return'<section class="panel"><h2>Logbook windows</h2>'+setNum('cf-lbb','Opens before the last month ends',c.lbBefore==null?14:c.lbBefore,'Days.')+setNum('cf-lba','Closes after the last month ends',c.lbAfter==null?14:c.lbAfter,'Days.')+setNum('cf-lbp','Pass mark',c.lbPass==null?60:c.lbPass,'Out of 100. Interns only see Pass or Fail.')+'</section>';
+  if(k==='access')return'<section class="panel"><h2>Who can sign in</h2><p class="small" style="margin:0">Only people listed in the Staff or Interns tab of your Google Sheet. Each person signs in with their contact number and personal access code. Use “Send access codes” on the Interns and Coordinators pages to hand them out. Training members are listed in the Staff tab with the role “training”.</p></section>'+(typeof featPanel==='function'?featPanel():'');
+  if(k==='data'){
+    const n=Object.keys(S.interns).length,sc=sampleCount();
+    return'<section class="panel"><h2>Export</h2><p class="hint" style="margin-top:0">One Excel workbook with all interns, their plans, on-call rotas, requests, logbooks, coordinators and holidays.</p><button class="btn pri" data-act="export-all">Export all data to Excel</button></section>'+
+      (n===0?'<div class="note info" style="margin-top:14px"><b>The board is empty.</b> Add interns from the Interns page, or load sample data to try it out.<div style="margin-top:8px"><button class="btn sm" data-act="load-sample">Load sample data</button></div></div>':'')+
+      (sc?'<section class="panel" style="margin-top:14px"><h2>Sample data</h2><p class="hint" style="margin-top:0">'+sc+' sample interns with their coordinators, requests and rotas are loaded.</p><button class="btn bad sm" data-act="clear-sample">Clear sample data</button></section>':'')+
+      '<section class="panel dzone" style="margin-top:14px"><h2 style="color:var(--bad)">Clear all data</h2><p class="hint" style="margin-top:0">Deletes every intern, plan, on-call rota, request, logbook record and coordinator so you can start fresh. Training members, settings and holiday rules stay. An Excel backup downloads first, and you type a word to confirm.</p><button class="btn bad" data-act="clear-all">Clear all data…</button></section>';
+  }
+  if(k==='activity')return'<section class="panel"><h2>Activity log</h2><p class="hint" style="margin-top:0">The latest 100 changes, with who made them.</p>'+(S.log.length?'<div class="scroll" style="max-height:70vh"><table class="tbl"><thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead><tbody>'+S.log.map(l=>'<tr><td class="small" style="white-space:nowrap">'+fmtTs(l.at)+'</td><td>'+esc(whoName(l.by))+'</td><td>'+esc(l.text)+'</td></tr>').join('')+'</tbody></table></div>':emptyBox('Nothing has been recorded yet.'))+'</section>';
+  if(k==='about')return'<section class="panel"><h2>SMC Internship Program</h2><p class="small" style="margin:0">Page version '+APP_VERSION+'. Google script version '+(SERVER_VER||'older than 4.1')+'.</p></section>'+changelogPanel();
+  return'';
+}
+function viewSetup(){
+  const cur=SET_SECS.some(g=>g.items.some(i=>i.k===UI.setupSec))?UI.setupSec:'general',badge=setCalBadge();
+  const menu=SET_SECS.map(g=>'<div class="sg">'+esc(g.g.toUpperCase())+'</div>'+g.items.map(i=>'<button type="button" data-act="setup-sec" data-v="'+i.k+'" class="'+(cur===i.k?'on':'')+'">'+esc(i.t)+(i.k==='calendar'&&badge?'<span class="sb">'+badge+'</span>':'')+'</button>').join('')).join('');
+  const sel='<select class="setsel" id="set-sel" aria-label="Setup section">'+SET_SECS.map(g=>'<optgroup label="'+esc(g.g)+'">'+g.items.map(i=>'<option value="'+i.k+'"'+(cur===i.k?' selected':'')+'>'+esc(i.t)+'</option>').join('')+'</optgroup>').join('')+'</select>';
+  const secs=SET_SECS.map(g=>g.items.map(i=>'<div class="setsec'+(cur===i.k?' on':'')+'" data-sec="'+i.k+'">'+setSecHtml(i.k)+'</div>').join('')).join('');
+  const act='<span class="setdirty" id="set-dirty"'+(UI.setupDirty?'':' hidden')+'>Unsaved changes</span><button class="btn" data-act="setup-discard" id="set-discard"'+(UI.setupDirty?'':' hidden')+'>Discard</button><button class="btn pri" data-act="setup-save">Save setup</button>';
+  return'<div id="setup-root">'+head('Setup','Rules and lists that the whole app follows.',act)+'<div class="setlay"><nav class="setmenu" aria-label="Setup sections">'+menu+'</nav><div>'+sel+secs+'</div></div></div>';
+}
+/* ----- unsaved changes: kept in memory so a redraw or a visit to another page does not lose them ----- */
+function setDraftCapture(){
+  const r=document.getElementById('setup-root');if(!r)return;const d={f:{},wk:[]};
+  r.querySelectorAll('[id^="cf-"]').forEach(el=>{if(el.id.slice(-4)==='-new')return;d.f[el.id]=el.value;});
+  d.wk=[...r.querySelectorAll('input[name=cf-wk]:checked')].map(x=>x.value);
+  UI.setupDraft=d;
+}
+function setDirty(){UI.setupDirty=true;setDraftCapture();const a=document.getElementById('set-dirty'),b=document.getElementById('set-discard');if(a)a.hidden=false;if(b)b.hidden=false;}
+function setDraftApply(r){
+  const d=UI.setupDraft;if(!d||!UI.setupDirty)return;
+  Object.keys(d.f).forEach(id=>{const el=r.querySelector('#'+id);if(el)el.value=d.f[id];});
+  r.querySelectorAll('input[name=cf-wk]').forEach(x=>{x.checked=d.wk.includes(x.value);});
+  r.querySelectorAll('.le').forEach(le=>{const id=le.dataset.le,c=document.getElementById(id+'-chips');if(c)c.innerHTML=leChips(leItems(id),id);});
+}
+new MutationObserver(()=>{const r=document.getElementById('setup-root');if(r&&!r.dataset.dr){r.dataset.dr='1';setDraftApply(r);}}).observe(document.getElementById('root'),{childList:true});
+document.addEventListener('input',ev=>{const t=ev.target;if(t&&t.closest&&t.closest('#setup-root')&&t.id!=='set-sel'&&!/-new$/.test(t.id||'')&&(t.id||'').indexOf('cf-')===0)setDirty();});
+document.addEventListener('change',ev=>{const t=ev.target;if(!t)return;
+  if(t.id==='set-sel'){setDraftCapture();UI.setupSec=t.value;scheduleRender();return;}
+  if(t.closest&&t.closest('#setup-root')&&(t.name==='cf-wk'||(t.id||'').indexOf('cf-')===0))setDirty();});
+window.addEventListener('hashchange',()=>{if(UI.setupDirty&&!/^#(setup|activity)/.test(location.hash))toast('Your unsaved Setup changes are kept. Open Setup again to save them.');});
+
+async function saveSetup(){
+  const n=id=>Number($(id).value);const cfg={pattern:{},min:{}};let bad='';
+  BLOCKS.forEach(b=>{const p=n('cf-pat-'+b),mn=n('cf-min-'+b);if(![p,mn].every(x=>Number.isFinite(x)&&x>=0))bad='Use whole numbers of zero or more.';cfg.pattern[b]=p;cfg.min[b]=mn;});
+  if(!BLOCKS.reduce((s,b)=>s+cfg.pattern[b],0))bad='The pattern needs at least one month.';
+  const ids={annualDays:'cf-annual',sickDays:'cf-sick',emergencyDays:'cf-emerg',warnLeft:'cf-wleft',capPerMonthDays:'cf-cap',shiftMonthMax:'cf-smax',shiftHalfMax:'cf-hmax',wkMonthWarn:'cf-wmax',wkHalfWarn:'cf-whmax',defaultNeed:'cf-need',lbBefore:'cf-lbb',lbAfter:'cf-lba'};
+  Object.keys(ids).forEach(k=>{const v=n(ids[k]);if(!Number.isFinite(v)||v<0)bad='Use whole numbers of zero or more.';cfg[k]=v;});
+  {const v=n('cf-lbp');if(!Number.isFinite(v)||v<1||v>100)bad='The pass mark must be between 1 and 100.';cfg.lbPass=v;}
+  {const hv=n('cf-half'),cur=ymOf(todayStr());if(!Number.isFinite(hv)||hv<5||hv>27)bad='The last day of the first half must be between 5 and 27.';else if(hv!==halfDay(cur)){const m={};String(CFG.halfHist||'').split(';').forEach(x=>{const a=x.trim().split(':');if(a.length===2)m[a[0]]=a[1];});m[cur]=String(hv);cfg.halfHist=Object.keys(m).sort().map(k=>k+':'+m[k]).join(';');}else cfg.halfHist=CFG.halfHist;}
+  cfg.weekendDays=[...document.querySelectorAll('input[name=cf-wk]:checked')].map(x=>+x.value);
+  cfg.prefix=$('cf-prefix').value.replace(/\D/g,'');cfg.neuroSpec=$('cf-neuro').value.trim();cfg.intakeYm=/^\d{4}-\d{2}$/.test($('cf-intake').value)?$('cf-intake').value:'';cfg.wards={};['2','3','4'].forEach(k=>{cfg.wards[k]=readLines('cf-w'+k);});
+  cfg.medSubs=readLines('cf-sub');cfg.medUnits=readLines('cf-mu');cfg.surgSpecs=readLines('cf-spec');cfg.electives=readLines('cf-ele');
+  cfg.features=typeof featRead==='function'?featRead():(CFG.features||{});
+  if(bad){toast(bad);return;}
+  UI.setupDirty=false;UI.setupDraft=null;
+  await saveConfig(cfg);logEv('Changed the setup');toast('Setup saved.');
+}
+Object.assign(ACT,{
+  'setup-sec':el=>{setDraftCapture();UI.setupSec=el.dataset.v;},
+  'setup-discard':()=>{UI.setupDirty=false;UI.setupDraft=null;toast('Changes discarded.');},
+  'le-add':el=>{const id=el.dataset.t,inp=document.getElementById(id+'-new'),v=inp?inp.value.trim():'';if(!v)return;const items=leItems(id);if(items.some(x=>x.toLowerCase()===v.toLowerCase())){toast('That item is already in the list.');return;}items.push(v);leSet(id,items);inp.value='';},
+  'le-del':el=>{const id=el.dataset.t,items=leItems(id);items.splice(+el.dataset.i,1);leSet(id,items);},
+  'export-all':()=>exportAllData(),
+  'clear-all':()=>clearAllOpen(),
+  'clear-all-go':()=>clearAllGo()
+});
+document.addEventListener('keydown',ev=>{const t=ev.target;if(ev.key==='Enter'&&t&&/-new$/.test(t.id||'')&&t.closest('#setup-root')){ev.preventDefault();const b=t.parentNode.querySelector('[data-act="le-add"]');if(b)b.click();}});
+
+/* ----- export everything to one Excel workbook ----- */
+function exSheet(name,head,rows){
+  const w=head.map((h,i)=>Math.min(48,Math.max(10,String(h).length+4,...rows.slice(0,200).map(r=>String(r[i]==null?'':r[i]).length+2))));
+  return{name:name.slice(0,31),widths:w,rows:[{cells:head.map(h=>[String(h),4])}].concat(rows.map(r=>({cells:r.map(v=>[v==null?'':String(v),2])})))};
+}
+function exPlanText(e){
+  if(!e)return'';
+  return entryParts(e).map(p=>{let t=(BLOCK_NAME[p.dept]||p.dept)+(p.sub?' ('+p.sub+')':'')+(p.vsub?' ('+p.vsub+')':'')+(p.fa||p.fb?' firm '+(p.fa||'-')+'/'+(p.fb||'-'):'');if(p.from||p.to)t+=' days '+(p.from||1)+'-'+(p.to||'end');return t;}).join(' + ');
+}
+function exportAllSheets(){
+  const interns=Object.values(S.interns).sort((a,b)=>a.name.localeCompare(b.name)),yms=[...new Set(interns.flatMap(i=>(i.plan||[]).map(e=>e.ym)))].sort();
+  const sh=[];
+  sh.push(exSheet('Interns',['Name','Phone','Email','Group','Affiliation'],interns.map(i=>[i.name,i.phone||'',i.email||'',i.group||'',affilOf(i)||''])));
+  sh.push(exSheet('Plans',['Intern'].concat(yms.map(fmtYm)),interns.map(i=>[i.name].concat(yms.map(y=>exPlanText(entryAt(i,y)))))));
+  const people=Object.values(S.people).sort((a,b)=>a.name.localeCompare(b.name));
+  sh.push(exSheet('Coordinators and staff',['Name','Role','Phone','Email','Units'],people.map(p=>[p.name,p.role||'',p.phone||'',p.email||'',(p.units||[]).join(', ')])));
+  const oc=[];Object.values(S.oncall).forEach(doc=>{Object.keys(doc.days||{}).sort().forEach(k=>{const v=doc.days[k],ids=v.ids||[];if(!ids.length)return;oc.push([doc.unit,doc.ym+'-'+k.slice(1),ids.map(id=>(S.interns[id]||{}).name||id).join(', ')]);});});
+  sh.push(exSheet('On-call',['Rota','Date','Interns'],oc));
+  sh.push(exSheet('Requests',['Type','Intern','Kind','From','To','Status','Details'],Object.values(S.requests).map(r=>[r.type||'',(S.interns[r.internId]||{}).name||'',r.kind||'',r.from||r.aDate||'',r.to||r.bDate||'',r.status||'',r.reason||r.elective||''])));
+  sh.push(exSheet('Logbooks',['Intern','Logbook','Status','Total','Result','Uploaded'],Object.values(S.logbooks||{}).map(l=>[(S.interns[l.internId]||{}).name||'',(typeof LBG!=='undefined'&&LBG[l.block]?LBG[l.block].name:l.block)||'',l.status||'',l.total==null?'':l.total,l.result||'',l.fileName||''])));
+  sh.push(exSheet('Holidays',['Date','Name'],(S.holidays||[]).map(h=>[h.d,h.label||''])));
+  sh.push(exSheet('Activity',['When','Who','What'],(S.log||[]).map(l=>[fmtTs(l.at),whoName(l.by),l.text])));
+  return sh;
+}
+function exportAllData(silent){
+  const b=new Blob([xlBuild(exportAllSheets())],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),a=document.createElement('a');
+  a.href=URL.createObjectURL(b);a.download='SMC internship - all data - '+todayStr()+'.xlsx';document.body.appendChild(a);a.click();setTimeout(()=>{a.remove();URL.revokeObjectURL(a.href);},1500);
+  if(!silent)toast('Excel file saved to your downloads.');
+}
+/* ----- clear all data ----- */
+function clearAllOpen(){
+  const n=Object.keys(S.interns).length,c=Object.values(S.people).filter(p=>p.role!=='training'&&!p.alsoTraining).length,r=Object.keys(S.requests).length,l=Object.keys(S.logbooks||{}).length;
+  openModal('<h2 style="color:var(--bad)">Clear all data</h2><p>This permanently deletes:</p><ul><li>'+plural(n,'intern')+' and their plans</li><li>'+plural(c,'coordinator')+'</li><li>'+plural(r,'request')+'</li><li>'+plural(l,'logbook record')+' (files in Drive are not deleted)</li><li>all on-call rotas, rota plans and allocations</li></ul><p class="small">Training members, settings and holiday rules stay. An Excel backup downloads when you continue.</p>'+
+   '<label for="ca-word">Type DELETE to confirm</label><input type="text" id="ca-word" autocomplete="off" style="width:160px"><div class="foot"><button class="btn" data-act="close">Cancel</button><button class="btn bad" data-act="clear-all-go">Download backup and clear</button></div>');
+}
+async function clearAllGo(){
+  const w=($('ca-word')||{}).value||'';
+  if(w.trim().toUpperCase()!=='DELETE'){toast('Type DELETE to confirm.');return;}
+  try{exportAllData(true);}catch(e){toast('The backup could not be made, so nothing was deleted.');return;}
+  closeModal();
+  try{await call('clearall',{word:'DELETE'});PREVIEW=null;await loadAll();toast('All data cleared. The backup is in your downloads.');}catch(e){toast(e.message);}
 }
 
 /*V45-JS-END*/
