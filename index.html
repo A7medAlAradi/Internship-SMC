@@ -1060,7 +1060,7 @@ function cleanMobile(raw){
   return{phone:pick,flag:pick?'Not an 8-digit number, please check':'No number'};
 }
 
-const APP_VERSION='4.19';
+const APP_VERSION='4.21';
 
 /* the groups a part-time intern rotates with (one row per group in the sheet) */
 function groupsOf(it){
@@ -1581,7 +1581,7 @@ function paintPE(){
 
 /* ============ Interns (Training) ============ */
 function tplLabel(i){return (i+1)+'. '+BLOCK_NAME[BLOCKS[i]]+' first';}
-function viewInterns(){
+function viewInternsOld0(){
   const q=UI.intQ.trim().toLowerCase();
   const list=Object.values(S.interns).filter(it=>(!q||it.name.toLowerCase().includes(q)||String(it.phone||'').includes(q)||String(it.email||'').toLowerCase().includes(q))&&(!UI.fGroup||inGroup(it,UI.fGroup))).sort((a,b)=>a.name.localeCompare(b.name));
   const nsel=Object.keys(UI.sel).filter(k=>UI.sel[k]&&S.interns[k]).length;
@@ -2698,7 +2698,7 @@ async function applyGroupChange(rebuild){
     if(rebuild){b.ver=balanceVer(g.group,S.interns,g.id);b.plan=makeGroupPlan(g.group,planStart(b),b.ver);}return b;});
   logEv((rebuild?'Rebuilt the plan from group ':'Changed the label to group ')+grpLabel(g.group)+' for '+g.name);toast(rebuild?'Plan rebuilt from Group '+grpLabel(g.group)+'.':'Group label changed.');
 }
-function viewInterns(){
+function viewInternsBase(){
   const q=UI.intQ.trim().toLowerCase();
   const list=Object.values(S.interns).filter(it=>(!q||it.name.toLowerCase().includes(q)||String(it.phone||'').includes(q)||String(it.email||'').toLowerCase().includes(q))&&(!UI.fGroup||inGroup(it,UI.fGroup))&&(!UI.fAffil||affilOf(it)===UI.fAffil)).sort((a,b)=>a.name.localeCompare(b.name));
   const nsel=Object.keys(UI.sel).filter(k=>UI.sel[k]&&S.interns[k]).length;
@@ -3989,6 +3989,15 @@ document.addEventListener('change',ev=>{const t=ev.target;if(!t||!t.dataset||t.d
 /* ===================== version 4.7 additions ===================== */
 /* ---------- change log (Training, Setup page) ---------- */
 const CHANGELOG=[
+ {v:'4.21',t:'One Intern grid, edit in place',items:[
+  'The old Intern grid is gone. The Sheet view is now the Intern grid.',
+  'One ✎ Edit button in the page header turns on editing: each month becomes a dropdown (with choices such as M.S (Neph)), ⇄ swaps neighbouring months, and the group and start month of each intern can be changed.',
+  'Changing the group or the start month rewrites the twelve months from the group’s rotation order, after you confirm.',
+  'Plans that break the pattern are marked in red and cannot be saved until fixed. Edits go to Save all. The full Edit plan stays on the intern page.'
+ ]},
+ {v:'4.20',t:'Place interns without a group',items:[
+  'People page: when interns have no group, a button “Place them in groups” compares their scheduled months with each group and shows who can be placed. Only exact matches to one group are placed; the rest are listed. Nothing is saved until Save all.'
+ ]},
  {v:'4.19',t:'Sheet-style Rotations, AMH and INH, saved holidays',items:[
   'Rotations has a Sheet view (now the default): compact rows grouped under yellow group bands, Sheet wording and colors, short choice names such as S.S (Uro) and M.S (Neph), one framed column for the current month, edit pencil at the end of each row. Intern grid and Capacity are still there.',
   'Setup, Lists: Short names list for the Rotations sheet.',
@@ -8034,29 +8043,29 @@ function shSheet(list,months,cur,tr){
   const by={};list.forEach(it=>{(by[shGroupKey(it)]=by[shGroupKey(it)]||[]).push(it);});
   const order=k=>{if(k[0]==='G'){const i=GROUPS.indexOf(k.slice(1));return i<0?50:i;}return k==='~'?90:60+['AMH','INH','KSA','OLD'].indexOf(k);};
   const keys=Object.keys(by).sort((a,b)=>order(a)-order(b));
-  const ncols=months.length+(tr?2:1);
+  const ed=!!(tr&&UI.shEdit),opts=ed?shOpts():null;
   let body='';
   keys.forEach(k=>{
     const gl=k[0]==='G'?'Group '+grpLabel(k.slice(1)):k==='~'?'No group':(k==='AMH'?'AMH (visiting)':k==='INH'?'INH (visiting)':k);
-    body+='<tr class="shband"><td class="stick">'+esc(gl)+' <span class="shn">'+by[k].length+'</span></td>'+months.map(m=>'<td class="'+(m===cur?'shcur':'')+'"></td>').join('')+(tr?'<td></td>':'')+'</tr>';
+    body+='<tr class="shband"><td class="stick">'+esc(gl)+' <span class="shn">'+by[k].length+'</span></td>'+months.map(m=>'<td class="'+(m===cur?'shcur':'')+'"></td>').join('')+'</tr>';
     by[k].forEach(it=>{
-      body+='<tr class="shrow"><td class="stick"><a href="#intern-'+it.id+'" title="'+esc(it.name)+'">'+esc(snm[it.id])+'</a></td>'+months.map(m=>{
+      const bad=ed&&WC.docs['interns/'+it.id]&&patternApplies(it)&&!it.plan.some(x=>x.dept==='FROZEN'||x.repeat)&&!validatePlan(it.plan).ok;
+      body+='<tr class="shrow"><td class="stick'+(bad?' shbad':'')+'"'+(bad?' title="'+esc(validatePlan(it.plan).errors.join(' '))+'"':'')+'><a href="#intern-'+it.id+'" title="'+esc(it.name)+'">'+esc(snm[it.id])+'</a>'+(ed?'<span class="shgs"><select data-shg="'+it.id+'" aria-label="Group"><option value="">—</option>'+GROUPS.map(g=>'<option value="'+g+'"'+(String(it.group||'').toLowerCase()===g?' selected':'')+'>'+grpLabel(g)+'</option>').join('')+'</select><input type="month" data-shs="'+it.id+'" value="'+esc(planStart(it)||'')+'" aria-label="Start month"></span>':'')+'</td>'+months.map(m=>{
         const e=entryAt(it,m),c=shCell(it,e,m),ix=it.plan.findIndex(x=>x.ym===m);
         const isMine=e&&entryParts(e).some(p=>mine.has(p.dept));
-        return'<td class="shc'+(m===cur?' shcur':'')+(isMine?' mine':'')+(c.mute?' shmute':'')+'" title="'+esc(entryTitle(e,m,it))+'"'+(c.bg?' style="background:'+c.bg+'"':'')+'><span class="sht">'+esc(c.t)+'</span>'+(tr&&e&&ix>=0&&canSwapAt(it.plan,ix)?'<button class="sw" data-act="swap-pair" data-id="'+it.id+'" data-i="'+ix+'" title="Swap with the next month" aria-label="Swap with the next month">⇄</button>':'')+'</td>';}).join('')+
-        (tr?'<td class="sho"><button class="shed" data-act="edit-plan" data-id="'+it.id+'" title="Edit plan" aria-label="Edit plan for '+esc(it.name)+'">✎</button></td>':'')+'</tr>';
+        return'<td class="shc'+(m===cur?' shcur':'')+(isMine?' mine':'')+(c.mute?' shmute':'')+'" title="'+esc(entryTitle(e,m,it))+'"'+(c.bg?' style="background:'+c.bg+'"':'')+'>'+(ed?shSelect(it,e,m,opts):'<span class="sht">'+esc(c.t)+'</span>')+(ed&&e&&ix>=0&&canSwapAt(it.plan,ix)?'<button class="sw" data-act="swap-pair" data-id="'+it.id+'" data-i="'+ix+'" title="Swap with the next month" aria-label="Swap with the next month">⇄</button>':'')+'</td>';}).join('')+'</tr>';
     });
   });
-  return'<div class="scroll gw shw"><table class="shtbl'+(UI.focus?' foc':'')+'"><thead><tr><th class="stick">Intern ('+list.length+')</th>'+months.map(m=>'<th class="'+(m===cur?'shcur':'')+'">'+fmtYmShort(m)+'</th>').join('')+(tr?'<th class="sho"></th>':'')+'</tr></thead><tbody>'+body+'</tbody></table></div>';
+  return'<div class="scroll gw shw"><table class="shtbl'+(UI.focus?' foc':'')+(ed?' shedit':'')+'"><thead><tr><th class="stick">Intern ('+list.length+')</th>'+months.map(m=>'<th class="'+(m===cur?'shcur':'')+'">'+fmtYmShort(m)+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table></div>';
 }
 function viewRotationsSheetOrBase(){
-  if(!UI._shInit){UI._shInit=1;UI.tab='sheet';}
+  if(UI.tab==='grid'||!UI._shInit){UI._shInit=1;UI.tab='sheet';}
   const was=UI.tab;
   UI.tab=was==='capacity'?'capacity':'grid';
   let h;try{h=viewRotationsBase();}finally{UI.tab=was;}
-  const seg='<div class="seg"><button class="'+(was==='sheet'?'on':'')+'" data-act="tab" data-v="sheet">Sheet view</button><button class="'+(was==='grid'?'on':'')+'" data-act="tab" data-v="grid">Intern grid</button><button class="'+(was==='capacity'?'on':'')+'" data-act="tab" data-v="capacity">Capacity by month</button></div>';
+  const seg='<div class="seg"><button class="'+(was!=='capacity'?'on':'')+'" data-act="tab" data-v="sheet">Intern grid</button><button class="'+(was==='capacity'?'on':'')+'" data-act="tab" data-v="capacity">Capacity by month</button></div>'+(isTr()&&was!=='capacity'?'<button class="btn'+(UI.shEdit?' pri':'')+'" data-act="sh-edit" aria-pressed="'+(!!UI.shEdit)+'" title="Edit rotations directly in the sheet">✎ Edit</button>':'');
   h=h.replace(/<div class="seg">[\s\S]*?<\/div>/,seg);
-  if(was==='sheet'){
+  if(was!=='capacity'){
     const months=gridMonths(),cur=ymOf(todayStr()),tr=isTr(),list=filteredInterns(months);
     const a=h.indexOf('<div class="scroll gw"');
     if(a>=0){const b=h.indexOf('</table></div>',a);h=h.slice(0,a)+(list.length?shSheet(list,months,cur,tr):emptyBox('No interns match.'))+(b>=0?h.slice(b+14):'');}
@@ -8134,6 +8143,130 @@ ACT['hol-discard']=async()=>{
   const s=document.createElement('style');s.textContent='#holbar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:71;display:none;align-items:center;gap:10px;padding:8px 14px;border-radius:12px;background:var(--surface);border:1px solid var(--accent);box-shadow:0 6px 22px rgba(0,0,0,.25);font-size:.88rem}#holbar.on{display:flex}';
   document.head.appendChild(s);
 })();
+
+/* ===== v4.21 place interns without a group into 1A..2C from their scheduled rotations ===== */
+function grpCandidates(it){
+  const st=planStart(it),plan=(it.plan||[]).filter(e=>e.dept!=='FROZEN'&&!e.repeat);
+  const res=[];
+  GROUPS.forEach(g=>[0,1].forEach(v=>{
+    const exp=makeGroupPlan(g,st,v);if(!exp.length)return;
+    let diff=0,cmp=0;
+    (it.plan||[]).forEach(e=>{if(e.dept==='FROZEN'||e.repeat)return;const x=exp.find(y=>y.ym===e.ym);if(!x)return;cmp++;if(x.dept!==e.dept)diff++;});
+    res.push({g,v,diff,cmp});
+  }));
+  return{plan,res};
+}
+function grpPlacement(){
+  const out={place:[],none:[],many:[]};
+  Object.values(S.interns).filter(it=>patternApplies(it)&&!it.group&&(it.plan||[]).length).sort((a,b)=>a.name.localeCompare(b.name)).forEach(it=>{
+    const c=grpCandidates(it),ok=c.res.filter(r=>r.cmp>=3&&r.diff===0);
+    const gs=[...new Set(ok.map(r=>r.g))];
+    if(gs.length===1){const r=ok[0];out.place.push({it,g:r.g,v:r.v,n:r.cmp});}
+    else if(gs.length>1)out.many.push({it,gs});
+    else{const best=c.res.filter(r=>r.cmp).sort((a,b)=>a.diff-b.diff)[0];out.none.push({it,best});}
+  });
+  return out;
+}
+const grpNoGroupCount=()=>Object.values(S.interns).filter(it=>patternApplies(it)&&!it.group).length;
+function viewInterns(){
+  let h=viewInternsBase();
+  if(!isTr())return h;
+  const n=grpNoGroupCount();if(!n)return h;
+  const k='<div class="bar"><input type="search" id="iq"',i=h.indexOf(k);
+  if(i<0)return h;
+  return h.slice(0,i)+'<div class="note info small row" style="margin-bottom:10px"><span><b>'+plural(n,'intern')+'</b> without a group.</span><span class="sp"></span><button class="btn sm pri" data-act="grp-place">Place them in groups</button></div>'+h.slice(i);
+}
+ACT['grp-place']=()=>{
+  const r=grpPlacement();
+  const sec=(t,rows,f)=>rows.length?'<h3 style="margin:14px 0 4px">'+t+' ('+rows.length+')</h3><table class="tbl"><tbody>'+rows.map(f).join('')+'</tbody></table>':'';
+  openModal('<h2>Place interns in groups</h2><p class="hint" style="margin-top:0">An intern is placed only when the scheduled months match exactly one group. Nothing is saved until you press Save all.</p>'+
+   (sec('Will be placed',r.place,x=>'<tr><td>'+esc(x.it.name)+'</td><td><b>Group '+esc(grpLabel(x.g))+'</b></td><td class="small muted">'+x.n+' months match</td></tr>')||'<p class="muted">Nobody can be placed.</p>')+
+   sec('Matches more than one group',r.many,x=>'<tr><td>'+esc(x.it.name)+'</td><td class="small">'+x.gs.map(grpLabel).join(', ')+'</td><td class="small muted">Choose by hand</td></tr>')+
+   sec('Matches no group',r.none,x=>'<tr><td>'+esc(x.it.name)+'</td><td class="small">'+(x.best?'Closest: '+esc(grpLabel(x.best.g))+', '+plural(x.best.diff,'month')+' differ':'No months to compare')+'</td></tr>')+
+   '<div class="foot"><button class="btn" data-act="close">Cancel</button>'+(r.place.length?'<button class="btn pri" data-act="grp-place-go">Place '+plural(r.place.length,'intern')+'</button>':'')+'</div>',true);
+};
+ACT['grp-place-go']=async()=>{
+  const r=grpPlacement();closeModal();
+  for(const x of r.place){await mut('interns',x.it.id,b=>{b.group=x.g;b.ver=x.v;return b;});}
+  logEv('Placed '+plural(r.place.length,'intern')+' in groups');
+  toast(plural(r.place.length,'intern')+' placed. Press Save all to keep this.');
+};
+
+/* ===== v4.22 Intern grid: edit rotations, group and start month directly in the sheet ===== */
+function shOpts(){
+  const L=[['','—'],['MED','Med'],['PED','Ped'],['EM','A/E'],['MSS','M.S']];
+  (CFG.medSubs||[]).forEach(s=>L.push(['MSS|'+s,'M.S ('+shShort(s)+')']));
+  L.push(['GS','G. Surg'],['OBG','Gyne'],['SSS','S.S/Ortho'],['ELE','E']);
+  (CFG.electives||[]).forEach(s=>L.push(['ELE|'+s,'E ('+shShort(s)+')']));
+  return L;
+}
+function shSelect(it,e,m,opts){
+  if(e&&(e.more&&e.more.length||e.from||e.to||e.dept==='FROZEN'||(isVisitor(it)&&e.dept==='SSS')))
+    return'<span class="sht" title="Split or special month: open the intern page, Edit plan">'+esc(shCell(it,e,m).t)+'</span>';
+  const cur=e?e.dept+((e.dept==='MSS'||e.dept==='ELE')&&e.sub?'|'+e.sub:''):'';
+  let o=opts.slice();if(!o.some(x=>x[0]===cur))o.push([cur,shCell(it,e,m).t||cur]);
+  return'<select class="shsel" data-shc="'+it.id+'|'+m+'" aria-label="Rotation for '+esc(it.name)+', '+fmtYmShort(m)+'">'+o.map(x=>'<option value="'+esc(x[0])+'"'+(x[0]===cur?' selected':'')+'>'+esc(x[1])+'</option>').join('')+'</select>';
+}
+ACT['sh-edit']=()=>{UI.shEdit=!UI.shEdit;};
+function shIsFrozen(it){return(it.plan||[]).some(x=>x.dept==='FROZEN'||x.repeat);}
+async function shSetCell(id,ym,val){
+  await mut('interns',id,b=>{
+    const plan=(b.plan||[]).map(x=>clone(x));let i=plan.findIndex(x=>x.ym===ym);
+    if(!val){if(i>=0)plan.splice(i,1);}
+    else{
+      const a=val.split('|'),d=a[0],sub=a[1]||'';
+      if(i<0){plan.push({ym,dept:d});plan.sort((x,y)=>ymIdx(x.ym)-ymIdx(y.ym));i=plan.findIndex(x=>x.ym===ym);}
+      let e=plan[i];
+      if(e.dept!==d){const n={ym,dept:d};if(e.g)n.g=e.g;if(e.note)n.note=e.note;plan[i]=e=n;}
+      if(d==='MSS'||d==='ELE'){if(sub)e.sub=sub;else delete e.sub;}
+    }
+    b.plan=plan;if(plan.length)b.startYm=plan[0].ym;return b;
+  });
+}
+function shRewritePlan(it,g,start){
+  if(patternApplies(it)&&g)return{plan:makeGroupPlan(g,start,planVersion(it)),ver:planVersion(it)};
+  const old=planStart(it),d=ymIdx(start)-ymIdx(old);
+  return{plan:(it.plan||[]).map(e=>Object.assign(clone(e),{ym:ymAdd(e.ym,d)})),ver:undefined};
+}
+async function shChangeGroupStart(it,g,start){
+  if(shIsFrozen(it)){toast('This plan has frozen months. Use Edit plan on the intern page.');scheduleRender();return;}
+  if(!/^\d{4}-\d{2}$/.test(start||'')){scheduleRender();return;}
+  const r=shRewritePlan(it,g,start);
+  const changed=r.plan.filter(e=>{const o=entryAt(it,e.ym);return !o||o.dept!==e.dept||(o.sub||'')!==(e.sub||'')||(o.more&&o.more.length);}).length;
+  const manual=(it.plan||[]).filter(e=>e.sub||e.vsub||e.more||e.note||e.from||e.to).length;
+  if(patternApplies(it)&&g){
+    const ok=await askConfirm('Rewrite '+it.name+'’s months','The twelve months from '+fmtYm(start)+' follow the rotation order of group '+grpLabel(g)+'. '+plural(changed,'month')+' will change'+(manual?' and '+plural(manual,'month')+' with choices, splits or notes will be reset':'')+'.','Rewrite');
+    if(!ok){scheduleRender();return;}
+  }
+  await mut('interns',it.id,b=>{b.group=g||'';b.startYm=start;b.plan=r.plan;if(r.ver!==undefined)b.ver=r.ver;return b;});
+  logEv('Changed the group or start month of '+it.name);
+}
+document.addEventListener('change',ev=>{
+  const t=ev.target;if(!t||!t.dataset||!isTr())return;
+  if(t.dataset.shc){const a=t.dataset.shc.split('|');shSetCell(a[0],a[1],t.value);ev.stopImmediatePropagation();return;}
+  if(t.dataset.shg!==undefined){const it=S.interns[t.dataset.shg];if(it)shChangeGroupStart(it,t.value,planStart(it));ev.stopImmediatePropagation();return;}
+  if(t.dataset.shs!==undefined){const it=S.interns[t.dataset.shs];if(it)shChangeGroupStart(it,String(it.group||'').toLowerCase(),t.value);ev.stopImmediatePropagation();return;}
+},true);
+/* a plan that breaks the pattern cannot be saved */
+(function(){
+  const f=ACT['wc-save'];
+  ACT['wc-save']=function(el){
+    const bad=Object.values(WC.docs).filter(d=>d.col==='interns'&&d.op!=='del'&&d.data&&patternApplies(d.data)&&d.data.plan&&d.data.plan.length&&!d.data.plan.some(x=>x.dept==='FROZEN'||x.repeat)&&!validatePlan(d.data.plan).ok);
+    if(bad.length){closeModal();openModal('<h2>Some plans break the pattern</h2><p class="hint" style="margin-top:0">Fix these in the Intern grid before saving, or discard them with Review.</p><ul class="list">'+bad.slice(0,12).map(d=>'<li><span><b>'+esc(d.data.name||d.id)+'</b><div class="small muted">'+esc(validatePlan(d.data.plan).errors[0])+'</div></span></li>').join('')+'</ul><div class="foot"><button class="btn pri" data-act="close">OK</button></div>');return;}
+    return f(el);
+  };
+})();
+(function(){const s=document.createElement('style');s.textContent=`
+.shtbl.shedit .stick{width:210px;min-width:210px}
+.shtbl.shedit td.stick{white-space:normal}
+.shgs{display:flex;gap:4px;margin-top:2px}
+.shgs select,.shgs input{min-height:24px;padding:0 3px;font-size:.7rem;margin:0;width:auto}
+.shgs select{width:56px}.shgs input{width:112px}
+.shsel{width:100%;min-height:22px;padding:0 2px;font-size:.72rem;margin:0;background:rgba(255,255,255,.55);border:1px solid rgba(0,0,0,.15);border-radius:4px}
+.shtbl.shedit .shc .sw{display:inline;right:-1px;top:-1px;z-index:1}
+.shtbl.shedit td.shc{padding:1px 3px}
+.shtbl td.stick.shbad{box-shadow:inset 3px 0 0 var(--bad,#c0392b)}
+`;document.head.appendChild(s);})();
 
 /*V45-JS-END*/
 init();
