@@ -1058,7 +1058,7 @@ function cleanMobile(raw){
   return{phone:pick,flag:pick?'Not an 8-digit number, please check':'No number'};
 }
 
-const APP_VERSION='4.14';
+const APP_VERSION='4.15';
 
 /* the groups a part-time intern rotates with (one row per group in the sheet) */
 function groupsOf(it){
@@ -3985,6 +3985,10 @@ document.addEventListener('change',ev=>{const t=ev.target;if(!t||!t.dataset||t.d
 /* ===================== version 4.7 additions ===================== */
 /* ---------- change log (Training, Setup page) ---------- */
 const CHANGELOG=[
+ {v:'4.15',t:'Compensation days for holidays on a weekend',items:[
+  'When a holiday falls on a weekend day, the app proposes a compensation day on the next working day, marked Tentative. In Setup, Calendar, Compensation days, change the date, confirm it, or choose No compensation.',
+  'A compensation day counts as a holiday in the on-call rota, the leave day counts and the calendar.'
+ ]},
  {v:'4.14',t:'New Setup page, Medicine units, export and clear all data',items:[
   'Setup has a section menu (General, Calendar, Leave, On-call, Lists, Logbooks, Access, Data, Activity log, About) and one Save setup button. Unsaved changes are kept if you leave the page and can be discarded.',
   'Medicine now has its own units (Pulmonology, General medicine), editable in Setup under Lists. A Medicine month can be split in two halves, like Medical subspecialty.',
@@ -7003,7 +7007,7 @@ Object.assign(ACT,{
 });
 
 /* ===== v4.13 holidays: fixed (repeat yearly) + Islamic by Hijri year, tentative/confirmed ===== */
-function holExpand(manual,rules){
+function holExpandBase(manual,rules){
   const out={},put=(d,l,t,rule)=>{if(!out[d])out[d]={d,label:l+(t?' (tentative)':'')};if(t)out[d].tent=true;if(rule)out[d].rule=rule;};
   (manual||[]).forEach(h=>{out[h.d]=h;});
   const y0=Number(todayStr().slice(0,4))-1;
@@ -7609,7 +7613,7 @@ function setSecHtml(k){
   }
   if(k==='calendar'){
     const hp=holPanel().replace('<h2 style="margin-top:20px">Who can sign in</h2>','')+'</section>';
-    return'<section class="panel"><h2>Weekend days</h2><div>'+DAYS.map((d,i)=>'<label class="inline"><input type="checkbox" name="cf-wk" value="'+i+'"'+(c.weekendDays.includes(i)?' checked':'')+'>'+d+'</label>').join('')+'</div><p class="hint">Holidays below save as soon as you change them. They do not need “Save setup”.</p></section><div style="margin-top:14px">'+hp+'</div>';
+    return'<section class="panel"><h2>Weekend days</h2><div>'+DAYS.map((d,i)=>'<label class="inline"><input type="checkbox" name="cf-wk" value="'+i+'"'+(c.weekendDays.includes(i)?' checked':'')+'>'+d+'</label>').join('')+'</div><p class="hint">Holidays below save as soon as you change them. They do not need “Save setup”.</p></section>'+(typeof compPanel==='function'?compPanel():'')+'<div style="margin-top:14px">'+hp+'</div>';
   }
   if(k==='leave')return'<section class="panel"><h2>Allowances <span class="muted small">· calendar days</span></h2>'+
     setNum('cf-sick','Sick leave','' +c.sickDays,'Extra days count as emergency.')+setNum('cf-emerg','Emergency leave',c.emergencyDays,'Extra days count as annual.')+setNum('cf-annual','Annual leave',c.annualDays,'More than this needs Training approval.')+'</section>'+
@@ -7733,6 +7737,53 @@ async function clearAllGo(){
   closeModal();
   try{await call('clearall',{word:'DELETE'});PREVIEW=null;await loadAll();toast('All data cleared. The backup is in your downloads.');}catch(e){toast(e.message);}
 }
+
+/* ===== v4.14 compensation days for holidays that fall on a weekend ===== */
+function addCompDays(list,rules,wk){
+  const isWk=d=>wk.includes(new Date(d+'T00:00:00Z').getUTCDay());
+  const have={};list.forEach(h=>{have[h.d]=1;});
+  const cr={};(rules||[]).filter(r=>r.kind==='comp'&&r.for).forEach(r=>{cr[r.for]=r;});
+  const today=todayStr(),out=list.slice();
+  list.forEach(b=>{
+    if(b.comp||b.sample||!isWk(b.d))return;
+    const r=cr[b.d];let d='',tent=true;
+    if(r){if(!r.d)return;d=r.d;tent=r.status!=='confirmed';}
+    else{if(b.d<today)return;d=addDays(b.d,1);let n=0;while((isWk(d)||have[d])&&n<14){d=addDays(d,1);n++;}}
+    if(have[d])return;have[d]=1;
+    out.push({d:d,label:String(b.label||'').replace(/ \(tentative\)$/,'')+' (compensation)'+(tent?' (tentative)':''),tent:tent,comp:true,for:b.d,rule:b.rule||''});
+  });
+  return out.sort((a,b)=>a.d<b.d?-1:1);
+}
+function holExpand(manual,rules){return addCompDays(holExpandBase(manual,rules),rules,(CFG&&CFG.weekendDays)||[5,6]);}
+function compRows(){
+  const rules=S.holRules||[],today=todayStr(),from=addDays(today,-30),wk=(CFG&&CFG.weekendDays)||[5,6];
+  const base=holExpandBase(holManual(),rules).filter(h=>!h.sample&&wk.includes(new Date(h.d+'T00:00:00Z').getUTCDay())&&h.d>=from);
+  const comps=S.holidays.filter(h=>h.comp);
+  return base.map(b=>{const c=comps.find(x=>x.for===b.d),r=rules.find(x=>x.kind==='comp'&&x.for===b.d);return{b,c,r};});
+}
+function compPanel(){
+  const rows=compRows();
+  return'<section class="panel" style="margin-top:14px"><h2>Compensation days</h2><p class="hint" style="margin-top:0">When a holiday falls on a weekend day, a day off is given on a working day. The app proposes the next working day, marked Tentative. Change the date or confirm it when it is announced. A compensation day counts as a holiday everywhere.</p>'+
+  (rows.length?'<ul class="list">'+rows.map(x=>{
+    const id=x.b.d,c=x.c,auto=!x.r,none=x.r&&!x.r.d,st=x.r?x.r.status:'tentative';
+    return'<li style="flex-wrap:wrap;gap:6px"><span style="min-width:180px"><b>'+esc(String(x.b.label).replace(/ \(tentative\)$/,''))+'</b> <span class="small">'+fmtDateY(x.b.d)+'</span><div class="small muted">'+(none?'No compensation':auto?'Proposed automatically':'Set by you')+'</div></span>'+
+    '<span class="row" style="gap:6px;align-items:center"><input type="date" id="cp-d-'+id+'" value="'+esc(c?c.d:'')+'" aria-label="Compensation day"><select id="cp-st-'+id+'" aria-label="Status"><option value="tentative"'+(st!=='confirmed'?' selected':'')+'>Tentative</option><option value="confirmed"'+(st==='confirmed'?' selected':'')+'>Confirmed</option></select>'+
+    '<button class="btn sm pri" data-act="comp-save" data-d="'+id+'">Save</button><button class="btn sm" data-act="comp-none" data-d="'+id+'">No compensation</button>'+(x.r?'<button class="btn sm" data-act="comp-auto" data-d="'+id+'">Reset</button>':'')+'</span></li>';}).join('')+'</ul>':'<p class="muted" style="margin:0">No holiday falls on a weekend soon.</p>')+'</section>';
+}
+function compSet(d,patch){
+  const rules=(S.holRules||[]).filter(r=>!(r.kind==='comp'&&r.for===d));
+  if(patch)rules.push(Object.assign({id:'c'+d.replace(/-/g,''),kind:'comp',for:d,label:'Compensation'},patch));
+  return saveHolidays(null,rules);
+}
+Object.assign(ACT,{
+  'comp-save':el=>{const d=el.dataset.d,v=$('cp-d-'+d).value,st=$('cp-st-'+d).value;
+    if(!v)return showErr('Pick the compensation day, or use No compensation.');
+    const wk=(CFG&&CFG.weekendDays)||[5,6];if(wk.includes(new Date(v+'T00:00:00Z').getUTCDay()))return showErr('That day is already a weekend day.');
+    if(v<=d)return showErr('The compensation day must be after the holiday.');
+    return compSet(d,{d:v,status:st}).then(()=>logEv('Set the compensation day for '+fmtDateY(d)+' ('+st+')'));},
+  'comp-none':el=>compSet(el.dataset.d,{d:'',status:'confirmed'}).then(()=>logEv('No compensation day for '+fmtDateY(el.dataset.d))),
+  'comp-auto':el=>compSet(el.dataset.d,null).then(()=>logEv('Reset the compensation day for '+fmtDateY(el.dataset.d)))
+});
 
 /*V45-JS-END*/
 init();
