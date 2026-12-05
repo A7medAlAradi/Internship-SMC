@@ -1063,7 +1063,7 @@ function cleanMobile(raw){
   return{phone:pick,flag:pick?'Not an 8-digit number, please check':'No number'};
 }
 
-const APP_VERSION='4.23';
+const APP_VERSION='4.24';
 
 /* the groups a part-time intern rotates with (one row per group in the sheet) */
 function groupsOf(it){
@@ -3992,6 +3992,11 @@ document.addEventListener('change',ev=>{const t=ev.target;if(!t||!t.dataset||t.d
 /* ===================== version 4.7 additions ===================== */
 /* ---------- change log (Training, Setup page) ---------- */
 const CHANGELOG=[
+ {v:'4.24',t:'Start month, group patterns, archive, export as a zip, intern record',items:[
+  'Adding an intern asks for the start month (default: this month). The group pattern fills in the 12 months from there.',
+  'Setup → Group patterns shows the calendar pattern of each group.',
+  'Setup → Archive: finished interns are suggested for archiving. Archived interns cannot sign in and drop out of rotas and counts, but their data is kept. Training can download each intern’s full record as a Word file, or a whole year as a zip.',
+  'Export all data is now a zip with options: interns and rotations, rotation by group, on-call rotas per department (one page per month, in the department templates), allocation per half month, leaves and balances, logbooks, coordinators, requests, holidays and the activity log.']},
  {v:'4.23',t:'Holiday durations, higher on-call limit, Excel export, Suggest the rota',items:[
   'Holidays: each holiday has a number of days (National Day and Ashura 2, Eids 3). Day of Pledge and Loyalty (1 June) is added as a fixed holiday that repeats every year.',
   'Arafat Day carries the date and Eid al-Adha starts the day after it, so you confirm one date. Islamic holidays are shown by Hijri year with arrows, in order from Islamic New Year to Eid al-Adha.',
@@ -8657,7 +8662,7 @@ function x2SheetXml(sh,st){
     });
     x+='</row>';
   });
-  x+='</sheetData>'+(merges.length?'<mergeCells count="'+merges.length+'">'+merges.map(m=>'<mergeCell ref="'+m+'"/>').join('')+'</mergeCells>':'')+'<pageMargins left="0.3" right="0.3" top="0.3" bottom="0.3" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="landscape" fitToHeight="0" fitToWidth="1"/></worksheet>';
+  x+='</sheetData>'+(merges.length?'<mergeCells count="'+merges.length+'">'+merges.map(m=>'<mergeCell ref="'+m+'"/>').join('')+'</mergeCells>':'')+'<pageMargins left="0.3" right="0.3" top="0.3" bottom="0.3" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="'+(sh.portrait?'portrait':'landscape')+'" fitToHeight="'+(sh.onePage?1:0)+'" fitToWidth="1"/></worksheet>';
   return x;
 }
 function x2Build(sheets){
@@ -9053,6 +9058,328 @@ Object.assign(ACT,{
   const s=document.createElement('style');s.textContent='.sgh{margin:16px 0 6px;font-size:.95rem}.sgnum{display:flex;gap:16px;flex-wrap:wrap}.sgnum label{display:flex;gap:8px;align-items:center}.sgnum input,.sgrow input{width:70px}.sgrow{display:grid;grid-template-columns:minmax(120px,1fr) 1.4fr auto;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line2)}.sgcal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;max-width:560px}.sgcal>b{font-size:.72rem;color:var(--ink3);text-align:center}.sgd{display:flex;flex-direction:column;align-items:center;border:1px solid var(--line);border-radius:6px;padding:3px 0;cursor:pointer;font-size:.8rem;position:relative;background:var(--surface)}.sgd input{position:absolute;top:3px;left:4px;margin:0}.sgd .n{font-weight:600}.sgd .t{font-size:.62rem;color:var(--ink3);min-height:.8rem}.sgd.off{background:var(--surface2)}.sgd.eve{background:#fff7dc}.sgd.on{outline:2px solid var(--accent);background:var(--accent-bg,#e8ebff)}.sgchips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.sgchip{background:var(--surface2);border-radius:999px;padding:3px 10px;font-size:.8rem}.sgchip a{margin-left:6px;text-decoration:none}.sgvars{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}.sgvar{flex:1;min-width:180px;text-align:left;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--surface);cursor:pointer;display:flex;flex-direction:column;gap:2px;font:inherit}.sgvar span{font-size:.78rem;color:var(--ink3)}.sgvar.on{outline:2px solid var(--accent)}';
   document.head.appendChild(s);
 })();
+
+/* ===== v4.24a: start month, group patterns page, archive ===== */
+/* --- start month when adding an intern --- */
+let _startOv=null;
+(function(){
+  const _im=intakeMonth;intakeMonth=function(){return _startOv||_im();};
+  const _oa=openAddIntern;
+  openAddIntern=function(){
+    _oa();
+    try{
+      const err=$('f-err');if(!err)return;
+      const cur=ymOf(todayStr());
+      const div=document.createElement('div');
+      div.innerHTML='<label for="f-start">Start month <span class="muted small">(SMC interns: the group pattern is filled in from this month)</span></label><input type="month" id="f-start" value="'+cur+'">';
+      err.parentNode.insertBefore(div,err);
+      const h=err.parentNode.querySelector('p.hint');
+      if(h)h.innerHTML='For an SMC intern the group sets the 12 months, following the calendar pattern in Setup → Group patterns. Choose the month the intern starts. INH, AMH, KSA, EXT and OLD interns have a part-time schedule: add their months afterwards with Edit plan. The mobile number identifies the intern, so each number can be used once.';
+    }catch(e){}
+  };
+  const _si=saveIntern;
+  saveIntern=async function(id){
+    if(!id){const f=$('f-start');if(f&&/^\d{4}-\d{2}$/.test(f.value))_startOv=f.value;}
+    try{return await _si(id);}finally{_startOv=null;}
+  };
+})();
+/* --- group patterns (read only view of the calendar pattern) --- */
+const GP_MON=['Jul','Aug','Sep','Oct','Nov','Dec','Jan','Feb','Mar','Apr','May','Jun'];
+const GP_COL={MED:'#DBEAFE',PED:'#FCE7F3',GS:'#DCFCE7',OBG:'#FEF3C7',EM:'#FEE2E2',MSS:'#EDE9FE',ELE:'#E0F2FE',SSS:'#FFEDD5'};
+function gpHtml(){
+  const rows=GROUPS.map(g=>'<tr><th style="text-align:left;padding:6px 10px">'+esc(grpLabel(g))+'</th>'+(TEMPLATES[g]||[]).map(d=>'<td style="text-align:center;padding:7px 3px;border:2px solid #fff;font-size:12px;font-weight:600;background:'+(GP_COL[d]||'#f3f4f6')+'">'+esc(d)+'</td>').join('')+'</tr>').join('');
+  const used=[...new Set(GROUPS.flatMap(g=>TEMPLATES[g]||[]))];
+  return'<section class="panel"><h2>Group patterns</h2><p class="hint" style="margin-top:0">The rotation each group follows, by calendar month. When you add an intern with a group and a start month, the plan is filled in from this pattern: they start at the matching point and the months they missed come last.</p>'+
+   '<div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%;min-width:640px"><tr><th></th>'+GP_MON.map(m=>'<th style="font-weight:500;color:#666;padding:4px">'+m+'</th>').join('')+'</tr>'+rows+'</table></div>'+
+   '<div class="small muted" style="margin-top:10px">'+used.map(d=>'<b>'+esc(d)+'</b> '+esc(BLOCK_NAME[d]||d)).join(' · ')+'</div>'+
+   '<p class="hint" style="margin:10px 0 0">Some interns get a swapped pair of months inside their group so wards stay balanced. The pattern here is fixed; to change a single intern use Edit plan on the Rotations page.</p></section>';
+}
+/* --- archive --- */
+const ARCH_REASONS=['Finished','Resigned','Transferred','Terminated'];
+function hideArch(){
+  if(!S.interns)return;
+  Object.getOwnPropertyNames(S.interns).forEach(id=>{
+    const it=S.interns[id],d=Object.getOwnPropertyDescriptor(S.interns,id);if(!it||!d)return;
+    const want=!it.archived;
+    if(d.enumerable!==want)Object.defineProperty(S.interns,id,{value:it,enumerable:want,writable:true,configurable:true});
+  });
+}
+function archivedList(){return Object.getOwnPropertyNames(S.interns||{}).map(id=>S.interns[id]).filter(i=>i&&i.archived).sort((a,b)=>String(b.archived.end||'').localeCompare(String(a.archived.end||''))||a.name.localeCompare(b.name));}
+function lastYm(it){return (it.plan||[]).reduce((m,e)=>e.ym>m?e.ym:m,'');}
+function finishedList(){
+  const cur=ymOf(todayStr());
+  return Object.values(S.interns).filter(i=>!i.archived&&(i.plan||[]).length&&lastYm(i)<cur).sort((a,b)=>lastYm(a).localeCompare(lastYm(b))||a.name.localeCompare(b.name));
+}
+function archWarn(it){
+  const w=[],today=todayStr();
+  const open=Object.values(S.requests).filter(r=>r.internId===it.id&&['pending','pending_coord','pending_training','pending_peer','sent_back'].includes(r.status)).length;
+  if(open)w.push('Open request'+(open>1?'s: '+open:''));
+  let fut=0;Object.values(S.oncall).forEach(d=>Object.keys(d.days||{}).forEach(k=>{if(((d.days[k]||{}).ids||[]).includes(it.id)&&d.ym+'-'+k.slice(1)>=today)fut++;}));
+  if(fut)w.push(fut+' future on-call date'+(fut>1?'s':''));
+  return w;
+}
+function archYear(end){
+  const m=Number((end||'').slice(5,7)),y=Number((end||'').slice(0,4));if(!y)return'';
+  const s=m>=8?y:y-1;return s+'–'+String(s+1).slice(2);
+}
+function endOfYm(ym){return ym?ym+'-'+pad(dim(ym)):todayStr();}
+function archSetupHtml(){
+  if(!isTr())return'<section class="panel"><h2>Archive</h2><p class="muted">Only the Training department can archive interns.</p></section>';
+  const fin=finishedList(),arch=archivedList(),years=[...new Set(arch.map(i=>archYear(i.archived.end)))].sort().reverse();
+  const yr=UI.archYear&&years.includes(UI.archYear)?UI.archYear:(years[0]||''),q=(UI.archQ||'').toLowerCase();
+  UI.archSel=UI.archSel||{};
+  const nsel=fin.filter(i=>UI.archSel[i.id]).length;
+  const frows=fin.map(i=>{const w=archWarn(i);return'<tr style="border-top:1px solid #eee"><td style="padding:8px 6px;width:26px"><input type="checkbox" data-act="arch-tick" data-id="'+i.id+'"'+(UI.archSel[i.id]?' checked':'')+' aria-label="Select '+esc(i.name)+'"></td><td><b>'+esc(i.name)+'</b></td><td>'+esc(grpLabel(i.group||'')||affilOf(i))+'</td><td>Last month '+esc(fmtYm(lastYm(i)))+'</td><td>'+(w.length?'<span class="tag warn">'+esc(w.join(', '))+'</span>':'<span class="tag ok">All clear</span>')+'</td><td style="text-align:right"><button class="btn sm" data-act="arch-record" data-id="'+i.id+'">Record (Word)</button></td></tr>';}).join('');
+  const rows=arch.filter(i=>(!yr||archYear(i.archived.end)===yr)&&(!q||i.name.toLowerCase().includes(q)||String((S.idnos||{})[i.id]||'').includes(q))).map(i=>'<tr style="border-top:1px solid #eee"><td style="padding:8px 6px"><b>'+esc(i.name)+'</b></td><td>'+esc(grpLabel(i.group||'')||affilOf(i))+'</td><td>'+esc(archYear(i.archived.end))+'</td><td>'+esc(i.archived.end||'')+'</td><td><span class="tag mute">'+esc(i.archived.reason)+'</span></td><td style="text-align:right"><button class="btn sm" data-act="arch-record" data-id="'+i.id+'">Download record</button> <button class="btn sm" data-act="arch-restore" data-id="'+i.id+'">Restore</button></td></tr>').join('');
+  const act=Object.values(S.interns).filter(i=>!i.archived).sort((a,b)=>a.name.localeCompare(b.name));
+  return'<section class="panel"><h2>Finished, waiting to archive <span class="muted small">'+fin.length+'</span></h2><p class="hint" style="margin-top:0">Their last rotation month has ended. Tick who to archive.</p>'+
+   (fin.length?'<table style="width:100%;border-collapse:collapse">'+frows+'</table><div style="margin-top:10px"><button class="btn pri" data-act="arch-go"'+(nsel?'':' disabled')+'>Archive '+(nsel?nsel+' selected':'selected')+'</button></div>':'<p class="muted small">Nobody has finished yet.</p>')+
+   '<div style="margin-top:14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="muted small">Archive someone by hand:</span><select id="arch-pick" aria-label="Intern">'+act.map(i=>'<option value="'+i.id+'">'+esc(i.name)+'</option>').join('')+'</select><button class="btn sm" data-act="arch-one">Archive…</button></div></section>'+
+   '<section class="panel" style="margin-top:14px"><h2>Archived interns</h2><p class="hint" style="margin-top:0">They cannot sign in and do not appear in rotas, on-call or counts for new months. Their data and past on-call history are kept. Training can send them the record.</p>'+
+   '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><select id="arch-year" aria-label="Year">'+years.map(y=>'<option'+(y===yr?' selected':'')+'>'+esc(y)+'</option>').join('')+'</select><input type="text" id="arch-q" placeholder="Search name or ID no." value="'+esc(UI.archQ||'')+'" style="max-width:240px"></div>'+
+   (rows?'<table style="width:100%;border-collapse:collapse"><tr class="muted small"><td style="padding:4px 6px">Name</td><td>Group</td><td>Year</td><td>Ended</td><td>Reason</td><td></td></tr>'+rows+'</table>':'<p class="muted small">No archived interns'+(yr?' in '+esc(yr):'')+'.</p>')+
+   (arch.length?'<div style="margin-top:10px"><button class="btn" data-act="arch-yearzip">Download this year as zip</button></div>':'')+'</section>';
+}
+function archModal(ids){
+  const its=ids.map(i=>S.interns[i]).filter(Boolean);if(!its.length)return;
+  UI.archIds=ids;
+  const warn=its.map(i=>({i,w:archWarn(i)})).filter(x=>x.w.length);
+  openModal('<h2>Archive '+(its.length===1?esc(its[0].name):its.length+' interns')+'?</h2>'+
+   (warn.length?'<div class="note warn" style="margin:6px 0">'+warn.map(x=>'<div><b>'+esc(x.i.name)+':</b> '+esc(x.w.join(', '))+'</div>').join('')+'</div>':'')+
+   '<label for="arch-reason">Reason</label><select id="arch-reason">'+ARCH_REASONS.map(r=>'<option>'+r+'</option>').join('')+'</select>'+
+   '<label for="arch-end">End date</label><input type="date" id="arch-end" value="'+(its.length===1?endOfYm(lastYm(its[0])>ymOf(todayStr())?ymOf(todayStr()):lastYm(its[0])):todayStr())+'">'+
+   '<p class="hint">They will not be able to sign in. Their data stays, and you can restore them later.</p><div class="foot"><button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="arch-do">'+(warn.length?'Archive anyway':'Archive')+'</button></div>');
+}
+Object.assign(ACT,{
+  'arch-tick':el=>{UI.archSel=UI.archSel||{};UI.archSel[el.dataset.id]=!!el.checked;scheduleRender();},
+  'arch-go':()=>{const ids=Object.keys(UI.archSel||{}).filter(k=>UI.archSel[k]&&S.interns[k]&&!S.interns[k].archived);if(ids.length)archModal(ids);},
+  'arch-one':()=>{const v=($('arch-pick')||{}).value;if(v)archModal([v]);},
+  'arch-do':async()=>{
+    if(!isTr())return;const ids=UI.archIds||[],reason=$('arch-reason').value,end=$('arch-end').value||todayStr();
+    closeModal();
+    for(const id of ids){await mut('interns',id,b=>{b.archived={at:todayStr(),end,reason,by:(ME&&ME.name)||''};return b;});logEv('Archived intern '+(S.interns[id]||{}).name+' ('+reason+')');}
+    UI.archSel={};hideArch();scheduleRender();toast(ids.length+' archived.');
+  },
+  'arch-restore':async el=>{
+    if(!isTr())return;const id=el.dataset.id,it=S.interns[id];if(!it)return;
+    if(!await askConfirm('Restore '+it.name+'?','They will appear in the app again and can sign in.','Restore'))return;
+    await mut('interns',id,b=>{delete b.archived;return b;});
+    const v=S.interns[id];delete S.interns[id];S.interns[id]=v;hideArch();logEv('Restored intern '+it.name);scheduleRender();toast('Restored.');
+  },
+  'arch-record':el=>{if(typeof internRecordDownload==='function')internRecordDownload(el.dataset.id);},
+  'arch-yearzip':()=>{if(typeof archiveYearZip==='function')archiveYearZip(UI.archYear);}
+});
+document.addEventListener('change',e=>{
+  const t=e.target;if(!t||!t.id)return;
+  if(t.id==='arch-year'){UI.archYear=t.value;scheduleRender();}
+});
+document.addEventListener('input',e=>{
+  const t=e.target;if(t&&t.id==='arch-q'){UI.archQ=t.value;clearTimeout(UI._aq);UI._aq=setTimeout(()=>{scheduleRender();setTimeout(()=>{const f=$('arch-q');if(f){f.focus();f.setSelectionRange(f.value.length,f.value.length);}},60);},350);}
+});
+/* setup menu and sections */
+(function(){
+  const lists=SET_SECS.find(g=>g.g==='Lists');if(lists&&!lists.items.some(i=>i.k==='patterns'))lists.items.splice(1,0,{k:'patterns',t:'Group patterns'});
+  const acc=SET_SECS.find(g=>g.g==='Access and data');if(acc&&!acc.items.some(i=>i.k==='archive'))acc.items.splice(acc.items.findIndex(i=>i.k==='activity'),0,{k:'archive',t:'Archive'});
+  const _ss=setSecHtml;setSecHtml=function(k){return k==='patterns'?gpHtml():k==='archive'?archSetupHtml():_ss(k);};
+  const _vs=viewSetup;viewSetup=function(){
+    let h=_vs.apply(this,arguments);
+    if(typeof h==='string'&&isTr()){const n=finishedList().length;if(n)h=h.replace(/(data-v="archive"[^>]*>Archive)(<\/button>)/,'$1<span class="sb">'+n+'</span>$2');}
+    return h;
+  };
+  const _la=loadAll;loadAll=async function(){const r=await _la.apply(this,arguments);hideArch();return r;};
+})();
+
+/* ===== v4.24b: export as a zip with options, intern record (Word) ===== */
+function xlZipB(files){
+  const enc=new TextEncoder(),parts=[],cen=[];let off=0;
+  const w16=(a,v)=>a.push(v&255,(v>>8)&255),w32=(a,v)=>a.push(v&255,(v>>8)&255,(v>>16)&255,(v>>>24)&255);
+  files.forEach(f=>{
+    const nm=enc.encode(f.name),d=typeof f.data==='string'?enc.encode(f.data):f.data,crc=xlCrc(d),h=[];
+    w32(h,0x04034b50);w16(h,20);w16(h,0x0800);w16(h,0);w16(h,0);w16(h,0x21);w32(h,crc);w32(h,d.length);w32(h,d.length);w16(h,nm.length);w16(h,0);
+    parts.push(new Uint8Array(h),nm,d);
+    const c=[];w32(c,0x02014b50);w16(c,20);w16(c,20);w16(c,0x0800);w16(c,0);w16(c,0);w16(c,0x21);w32(c,crc);w32(c,d.length);w32(c,d.length);w16(c,nm.length);w16(c,0);w16(c,0);w16(c,0);w16(c,0);w32(c,0);w32(c,off);
+    cen.push(new Uint8Array(c),nm);off+=h.length+nm.length+d.length;
+  });
+  let cl=0;cen.forEach(x=>cl+=x.length);
+  const e=[];w32(e,0x06054b50);w16(e,0);w16(e,0);w16(e,files.length);w16(e,files.length);w32(e,cl);w32(e,off);w16(e,0);
+  const all=parts.concat(cen,[new Uint8Array(e)]);let len=0;all.forEach(x=>len+=x.length);
+  const out=new Uint8Array(len);let p=0;all.forEach(x=>{out.set(x,p);p+=x.length;});return out;
+}
+function dlBytes(name,bytes,mime){
+  const b=new Blob([bytes],{type:mime}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{a.remove();URL.revokeObjectURL(a.href);},1500);
+}
+const MIME_X='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',MIME_D='application/vnd.openxmlformats-officedocument.wordprocessingml.document',MIME_Z='application/zip';
+const fsafe=s=>String(s||'').replace(/[\\/:*?"<>|]+/g,'').replace(/\s+/g,' ').trim().slice(0,60);
+/* ---------- minimal Word writer ---------- */
+const dxE=s=>xlEsc(s);
+function dxRun(t,o){o=o||{};return'<w:r><w:rPr>'+(o.b?'<w:b/>':'')+(o.i?'<w:i/>':'')+(o.c?'<w:color w:val="'+o.c+'"/>':'')+'<w:sz w:val="'+(o.sz||20)+'"/></w:rPr><w:t xml:space="preserve">'+dxE(t)+'</w:t></w:r>';}
+function dxP(t,o){o=o||{};return'<w:p><w:pPr><w:spacing w:before="'+(o.before||0)+'" w:after="'+(o.after===undefined?80:o.after)+'"/></w:pPr>'+dxRun(t,o)+'</w:p>';}
+function dxH(t){return dxP(t,{b:1,sz:26,c:'1F3A8A',before:200,after:80});}
+function dxTbl(head,rows,widths,fills){
+  const tot=widths.reduce((a,b)=>a+b,0),bd='<w:top w:val="single" w:sz="4" w:color="BFBFBF"/><w:left w:val="single" w:sz="4" w:color="BFBFBF"/><w:bottom w:val="single" w:sz="4" w:color="BFBFBF"/><w:right w:val="single" w:sz="4" w:color="BFBFBF"/><w:insideH w:val="single" w:sz="4" w:color="BFBFBF"/><w:insideV w:val="single" w:sz="4" w:color="BFBFBF"/>';
+  const cell=(t,w,o)=>'<w:tc><w:tcPr><w:tcW w:w="'+w+'" w:type="dxa"/>'+(o.fill?'<w:shd w:val="clear" w:color="auto" w:fill="'+o.fill+'"/>':'')+'</w:tcPr><w:p><w:pPr><w:spacing w:before="20" w:after="20"/></w:pPr>'+dxRun(t,{b:o.b,sz:18})+'</w:p></w:tc>';
+  let x='<w:tbl><w:tblPr><w:tblW w:w="'+tot+'" w:type="dxa"/><w:tblBorders>'+bd+'</w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>'+widths.map(w=>'<w:gridCol w:w="'+w+'"/>').join('')+'</w:tblGrid>';
+  if(head)x+='<w:tr>'+head.map((h,i)=>cell(h,widths[i],{b:1,fill:'E0E7FF'})).join('')+'</w:tr>';
+  rows.forEach((r,ri)=>{x+='<w:tr>'+r.map((c,i)=>cell(c,widths[i],{fill:fills&&fills[ri]&&fills[ri][i],b:head==null&&i%2===0})).join('')+'</w:tr>';});
+  return x+'</w:tbl>'+dxP('',{after:60});
+}
+function dxDoc(body){
+  const H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  return xlZipB([
+    {name:'[Content_Types].xml',data:H+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'},
+    {name:'_rels/.rels',data:H+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'},
+    {name:'word/document.xml',data:H+'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'+body+'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="900" w:right="1000" w:bottom="900" w:left="1000" w:header="500" w:footer="500"/></w:sectPr></w:body></w:document>'}
+  ]);
+}
+/* ---------- helpers ---------- */
+const mname=ym=>fmtYm(ym);
+const rtDept=d=>(BLOCK_NAME&&BLOCK_NAME[d])||UNIT_NAME[d]||d;
+function allocText(e,half){
+  if(!e)return'';
+  if(e.dept==='GS'){const f=half===2?(e.fb||e.fa):e.fa;return f?'Firm '+f:'Firm not set';}
+  if(e.dept==='SSS')return e.vsub||e.sub||'';
+  if(e.dept==='MSS'||e.dept==='ELE')return e.sub||'';
+  return'';
+}
+function planOf(it,ym){return(it.plan||[]).find(e=>e.ym===ym)||null;}
+/* ---------- the intern record ---------- */
+function internRecordBytes(id){
+  const it=S.interns[id];if(!it)return null;
+  const cur=ymOf(todayStr()),idno=(S.idnos||{})[id]||'';
+  const plan=(it.plan||[]).slice().sort((a,b)=>a.ym<b.ym?-1:1);
+  let b=dxP('SMC Internship · Intern record',{sz:18,c:'666666',after:40})+dxP(it.name,{b:1,sz:36,after:40})+
+   dxP('Group '+(grpLabel(it.group||'')||affilOf(it))+' · Report date '+todayStr()+(it.archived?' · Archived '+it.archived.end+' ('+it.archived.reason+')':''),{c:'666666',after:120});
+  b+=dxH('1. Personal data')+dxTbl(null,[['Full name',it.name,'ID no.',idno],['Mobile',it.phone||'','Email',it.email||''],['Tag',affilOf(it),'Group',grpLabel(it.group||'')],['Start month',plan.length?mname(plan[0].ym):'','Last month',plan.length?mname(plan[plan.length-1].ym):'']],[1800,3150,1800,3150]);
+  const fills=plan.map(e=>[null,GP_COL?(GP_COL[e.dept]||'').replace('#',''):null,null,null]);
+  b+=dxH('2. Rotation plan')+dxTbl(['Month','Department','Subspecialty / elective','Status'],plan.map(e=>[mname(e.ym),rtDept(e.dept),e.sub||e.vsub||'',e.dept==='FROZEN'?'Frozen':(e.ym<cur?'Completed':(e.ym===cur?'Current':'Planned'))]),[2000,3400,3000,1500],fills);
+  const al=plan.filter(e=>e.dept!=='FROZEN'&&allocText(e,1)+allocText(e,2)!=='').map(e=>[mname(e.ym),rtDept(e.dept),allocText(e,1),allocText(e,2)]);
+  if(al.length)b+=dxH('3. Allocation (firm or unit, by half month)')+dxTbl(['Month','Department','1st half','2nd half'],al,[2000,3400,2250,2250]);
+  const oc={};Object.values(S.oncall).forEach(d=>Object.keys(d.days||{}).forEach(k=>{if(((d.days[k]||{}).ids||[]).includes(id)){const date=d.ym+'-'+k.slice(1);(oc[d.ym+'|'+d.unit]=oc[d.ym+'|'+d.unit]||[]).push(date);}}));
+  const orows=Object.keys(oc).sort().map(k=>{const [ym,u]=k.split('|'),ds=oc[k].sort();return[mname(ym),ocName(u),String(ds.length),String(ds.filter(isWkDay).length),ds.map(x=>Number(x.slice(8))).join(', ')];});
+  b+=dxH('4. On-call record')+(orows.length?dxTbl(['Month','Rota','Calls','Weekend / holiday','Dates'],orows,[1800,2200,900,1700,3300])+dxP('Total calls: '+Object.values(oc).reduce((s,a)=>s+a.length,0)+'.',{sz:18}):dxP('No on-call dates.',{sz:18,c:'666666'}));
+  const lp=leavePools(id),lv=leaveReqs(id).slice().sort((a,b)=>(a.from||'')<(b.from||'')?-1:1);
+  b+=dxH('5. Leaves and balance')+dxTbl(['Type','Allowed (days)','Used','Left'],[['Annual',CFG.annualDays,lp.annual,CFG.annualDays-lp.annual],['Sick',CFG.sickDays,lp.sick,CFG.sickDays-lp.sick],['Emergency',CFG.emergencyDays,lp.emerg,CFG.emergencyDays-lp.emerg]].map(r=>r.map(String)),[3000,2300,2000,2300]);
+  b+=lv.length?dxTbl(['Type','From','To','Days','Status'],lv.map(r=>[(KIND_NAME&&KIND_NAME[r.kind])||r.kind||'',r.from||'',r.to||'',String(r.from&&r.to?dayCount(r.from,r.to):''),String(r.status||'').replace(/_/g,' ')]),[2400,1700,1700,900,2900]):dxP('No leave records.',{sz:18,c:'666666'});
+  try{
+    const rows=LB_IDS.map(g=>{const st=lbState(it,g);if(st.k==='none')return null;const sc=st.lb&&st.lb.total!=null?st.lb.total:'';return[LBG[g].name,LB_TAGTXT[st.k]||st.k,String(sc)];}).filter(Boolean);
+    b+=dxH('6. Logbooks')+(rows.length?dxTbl(['Logbook','Status','Score'],rows,[4400,3200,1700]):dxP('No logbooks.',{sz:18,c:'666666'}));
+  }catch(e){}
+  const rq=Object.values(S.requests).filter(r=>r.internId===id&&r.type!=='leave').sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+  if(rq.length)b+=dxH('7. Other requests')+dxTbl(['Type','Date','Detail','Status'],rq.map(r=>[r.type||'',r.aDate||r.from||'',String(r.reason||r.elective||'').slice(0,120),String(r.status||'').replace(/_/g,' ')]),[1500,1700,4400,1700]);
+  const ce=planOf(it,cur)||plan[plan.length-1];
+  if(ce){const cs=coordsFor(ce.dept==='ELE'?'ELE':ce.dept);if(cs.length)b+=dxH('8. Coordinators ('+rtDept(ce.dept)+')')+dxTbl(['Name','Role','Mobile'],cs.map(p=>[p.name,p.role,p.phone||'']),[3800,2200,3000]);}
+  return dxDoc(b);
+}
+function internRecordDownload(id){const it=S.interns[id];if(!it)return;dlBytes('Intern record - '+fsafe(it.name)+'.docx',internRecordBytes(id),MIME_D);toast('Record saved to your downloads.');}
+function archiveYearZip(year){
+  const list=archivedList().filter(i=>!year||archYear(i.archived.end)===year);if(!list.length)return toast('Nobody archived in that year.');
+  const files=list.map(i=>({name:(year||'archive')+'/'+fsafe(i.name)+' - '+(i.group||affilOf(i))+'.docx',data:internRecordBytes(i.id)}));
+  dlBytes('SMC archived interns '+(year||'')+' - '+todayStr()+'.zip',xlZipB(files),MIME_Z);toast(list.length+' records saved.');
+}
+/* ---------- export sheets ---------- */
+const EXD=[ // key, label, folder
+ ['interns','Interns with their rotations (Excel)'],['rotgroup','Rotation by group (Excel)'],['oncall','On-call rotas (Excel, one page per month)'],['alloc','Allocation (Excel, one page per half month)'],['leaves','Leaves, balances and dates (Excel)'],['logbooks','Logbooks'],['coords','Coordinators and deputies'],['requests','Requests and limit raises'],['holidays','Holidays and compensation days'],['activity','Activity log']];
+const EXU=[['MEDICAL','Medical'],['SURGICAL','Surgical'],['NEURO','Neurosurgery'],['ORT','Orthopedics'],['PED','Pediatrics'],['OBG','Obstetrics and gynecology'],['EM','Emergency'],['ELE','Elective']];
+const exMonths=(a,b)=>{const o=[];for(let m=a;m&&b&&m<=b&&o.length<60;m=ymAdd(m,1))o.push(m);return o;};
+const exFirst=it=>(it.short||shortName(it.name));
+function exOcSheet(unit,ym){
+  const doc=Object.values(S.oncall).find(d=>d.unit===unit&&d.ym===ym);if(!doc)return null;
+  const n=dim(ym),nm=(S.config&&0)||'',days=[];let K=4;
+  for(let d=1;d<=n;d++){const ids=((doc.days['d'+pad(d)]||{}).ids)||[];days.push(ids);K=Math.max(K,ids.length);}
+  const mon=fmtYm(ym),short=mname(ym).slice(0,3)+' '+ym.slice(2,4),G='#C0C0C0',nameOf=id=>(S.interns[id]?exFirst(S.interns[id]):'?'),date=d=>ym+'-'+pad(d);
+  if(unit==='MEDICAL'){
+    const rows=[{h:22,cells:[{v:mon+' interns oncalls',s:{bg:'#7BA3F0',c:'#FFFFFF',al:'center'},span:K+1}]}],cc=['#E02020','#2AA0B8'];
+    days.forEach((ids,i)=>{const d=i+1,off=isWkDay(date(d)),bg=off?'#FDF0CF':null;rows.push({cells:[{v:d,s:{b:true,al:'center',bg}}].concat(Array.from({length:K},(_,j)=>({v:ids[j]?nameOf(ids[j]):'',s:{al:'center',bg,c:cc[j]||'#000000'}})))});});
+    return{portrait:1,onePage:1,name:short,tab:'#7BA3F0',freeze:{r:1,c:1},widths:[6].concat(Array.from({length:K},()=>20)),rows};
+  }
+  if(unit==='PED'){
+    const NV='#1F3A5F',hd={b:true,bg:NV,c:'#FFFFFF',al:'left'},rows=[{h:24,cells:[{v:mon+' - Pediatrics Intern Rota',s:{b:true,sz:13,c:NV,bd:false,al:'left'},span:K+3}]},{cells:['Date','Day'].concat(Array.from({length:K},(_,j)=>'Intern '+(j+1)),['Late coverage']).map(t=>({v:t,s:hd}))}];
+    days.forEach((ids,i)=>{const d=i+1,bg=i%2?'#E8EEF5':null;rows.push({cells:[{v:('0'+d).slice(-2)+' '+mon,s:{bg,al:'left'}},{v:DAYSFULL[new Date(date(d)+'T00:00:00Z').getUTCDay()],s:{bg,al:'left'}}].concat(Array.from({length:K},(_,j)=>({v:ids[j]?nameOf(ids[j]):'',s:{bg,al:'left'}})),[{v:'',s:{bg,al:'left'}}])});});
+    return{portrait:1,onePage:1,name:short,tab:NV,freeze:{r:2,c:0},widths:[18,13].concat(Array.from({length:K},()=>16),[18]),rows};
+  }
+  if(unit==='OBG'){
+    const hc=[['DATE','#FF0000'],['DAY','#FFFF00'],['A/E','#92D050'],['INTERN WARD','#00B0F0'],['LR 308','#FFC000']],rows=[{h:22,cells:[{v:'INTERN OBG DUTY ROTA '+mon.toUpperCase(),s:{b:true,al:'center',bd:false},span:5}]},{cells:hc.map(h=>({v:h[0],s:{b:true,bg:h[1],al:'center',sz:10}}))}];
+    days.forEach((ids,i)=>{const d=i+1,off=isWkDay(date(d)),bg=off?'#A6A6A6':null,N=ids.map(nameOf).map(s=>s.toUpperCase());
+      rows.push({cells:[{v:d+'\\'+Number(ym.slice(5)),s:{al:'center',bg,sz:10}},{v:DAYS[new Date(date(d)+'T00:00:00Z').getUTCDay()].toUpperCase(),s:{al:'center',bg,sz:10}},{v:N[0]||'',s:{bg,sz:10}},{v:N.slice(1,3).join(' \\ '),s:{bg,sz:10}},{v:N.slice(3).join(' \\ '),s:{bg,sz:10}}]});});
+    rows.push({cells:[{v:'NOTE:',s:{b:true,bg:'#CCC0DA',bd:false},span:1}]},{cells:[{v:'Weekdays on call duty : From 2 pm to 10 pm',s:{bd:false},span:5}]},{cells:[{v:'Weekends on call duty : from 7 am to 10 pm',s:{bd:false},span:5}]});
+    return{portrait:1,onePage:1,name:short,tab:'#92D050',freeze:{r:2,c:0},widths:[9,8,22,28,16],rows};
+  }
+  /* surgical layout (Surgical, Neurosurgery, Orthopedics) */
+  const W=2+K,gs={b:true,bg:G,al:'center'},rows=[{h:22,cells:[{v:(UNIT_NAME[unit]||unit)+' Interns’ Rota - '+mon,s:gs,span:W}]}];
+  const wd=(CFG.wards||{});
+  [['2'],['3'],['4']].forEach(([k])=>{const L=wd[k];if(!L)return;rows.push({cells:[{v:'Wards ('+k+' interns)',s:gs,span:2}].concat(L.map(t=>({v:t,s:gs})).concat(Array.from({length:Math.max(0,K-L.length)},()=>({v:'',s:gs}))))});});
+  days.forEach((ids,i)=>{const d=i+1,off=isWkDay(date(d)),bg=off?'#D9D9D9':null;rows.push({cells:[{v:d,s:{b:true,al:'center',bg:'#D9D9D9'}},{v:DAYSFULL[new Date(date(d)+'T00:00:00Z').getUTCDay()],s:{b:true,al:'center',bg}}].concat(Array.from({length:K},(_,j)=>({v:ids[j]?nameOf(ids[j]):'',s:{al:'center',bg}})))});});
+  ['All interns on-call must be in the hospital from 7am until 10pm.','Sick-leaves during on calls are only accepted from the emergency department in SMC.','All interns are expected to cover emergency and must attend once called for help.'].forEach(t=>rows.push({cells:[{v:'#',s:gs},{v:'- '+t,s:{b:true,bg:G,al:'center',sz:9},span:K+1}]}));
+  return{portrait:1,onePage:1,name:short,tab:'#A6A6A6',freeze:{r:1,c:0},widths:[5,13].concat(Array.from({length:K},()=>20)),rows};
+}
+const EX_ALLOC=[{k:'SURGICAL',n:'Surgical',secs:[['GENERAL SURGERY','GS','Firm'],['SUB-SPECIALTIES','SSS','Unit']]},{k:'MEDICAL',n:'Medical',secs:[['MEDICINE','MED',''],['MEDICAL SUBSPECIALTIES','MSS','Unit']]},{k:'PED',n:'Pediatrics',secs:[['PEDIATRICS','PED','']]},{k:'OBG',n:'Obstetrics and gynecology',secs:[['OBSTETRICS AND GYNECOLOGY','OBG','']]},{k:'EM',n:'Emergency',secs:[['EMERGENCY','EM','']]},{k:'ELE',n:'Elective',secs:[['ELECTIVE','ELE','Unit']]}];
+function exAllocSheet(cfg,ym,half){
+  const hd=halfDay(ym),n=dim(ym),rng=half===1?'01-'+pad(hd):pad(hd+1)+'-'+pad(n),MS=fmtYm(ym).split(' ');
+  const rows=[{h:24,cells:[{v:cfg.n+' Department Interns | '+rng+' / '+MS[0].slice(0,3)+' / '+MS[1],s:{b:true,sz:12,al:'center',bg:'#FFFFFF'},span:5}]}];let k=0,any=false;
+  cfg.secs.forEach(([title,dept,col],si)=>{
+    const L=Object.values(S.interns).map(i=>({i,e:planOf(i,ym)})).filter(x=>x.e&&x.e.dept===dept).sort((a,b)=>allocText(a.e,half).localeCompare(allocText(b.e,half))||a.i.name.localeCompare(b.i.name));
+    if(!L.length)return;any=true;
+    rows.push({cells:[{v:title,s:{b:true,al:'center',bg:'#FFFFFF'},span:5}]},{cells:['No.','NAME','Notes','TEL',col||''].map(t=>({v:t,s:{al:'center',bg:'#FFFFFF'}}))});
+    let prev=null;L.forEach(x=>{k++;const u=allocText(x.e,half);rows.push({cells:[{v:k,s:{al:'center'}},{v:x.i.name,s:{al:'left'}},{v:x.e.note||'',s:{al:'left'}},{v:x.i.phone||'',s:{al:'center'}},{v:col&&u!==prev?u:'',s:{al:'center',b:true}}]});prev=u;});
+  });
+  return any?{portrait:1,onePage:1,name:(MS[0].slice(0,3)+' '+MS[1]+' '+rng).slice(0,31),tab:'#BDD7EE',freeze:{r:1,c:0},widths:[6,34,16,14,18],rows}:null;
+}
+function exLeaves(from,to){
+  const list=Object.values(S.interns).sort((a,b)=>(a.group||'').localeCompare(b.group||'')||a.name.localeCompare(b.name)),bal=[];
+  list.forEach(i=>{const p=leavePools(i.id);bal.push([{v:grpLabel(i.group||'')||affilOf(i),s:X2.ctr},{v:i.name,s:X2.txt},{v:CFG.annualDays,s:X2.ctr},{v:p.annual,s:X2.ctr},{v:CFG.annualDays-p.annual,s:p.annual>CFG.annualDays?X2.bad:X2.ctr},{v:CFG.sickDays,s:X2.ctr},{v:p.sick,s:X2.ctr},{v:CFG.sickDays-p.sick,s:X2.ctr},{v:CFG.emergencyDays,s:X2.ctr},{v:p.emerg,s:X2.ctr},{v:CFG.emergencyDays-p.emerg,s:X2.ctr}]);});
+  const recs=Object.values(S.requests).filter(r=>r.type==='leave'&&S.interns[r.internId]&&(!from||(r.to||r.from||'')>=from+'-01')&&(!to||(r.from||'')<=to+'-31')).sort((a,b)=>(a.from||'')<(b.from||'')?-1:1).map(r=>[{v:grpLabel(S.interns[r.internId].group||'')||affilOf(S.interns[r.internId]),s:X2.ctr},{v:S.interns[r.internId].name,s:X2.txt},{v:(KIND_NAME&&KIND_NAME[r.kind])||r.kind||'',s:X2.ctr},{v:r.from||'',s:X2.ctr},{v:r.to||'',s:X2.ctr},{v:r.from&&r.to?dayCount(r.from,r.to):'',s:X2.ctr},{v:String(r.status||'').replace(/_/g,' '),s:r.status==='approved'?X2.ok:r.status==='declined'?X2.bad:X2.warn},{v:r.reason||'',s:X2.txt}]);
+  return[x2Table('Balance',['Group','Intern','Annual allowed','Annual used','Annual left','Sick allowed','Sick used','Sick left','Emergency allowed','Emergency used','Emergency left'],bal,{tab:'#9DC3E6',freeze:{r:1,c:2},widths:[8,26,10,10,10,10,10,10,11,11,11]}),x2Table('Records',['Group','Intern','Kind','From','To','Days','Status','Reason'],recs,{tab:'#9DC3E6',freeze:{r:1,c:2},widths:[8,26,16,12,12,7,14,50]})];
+}
+function exRotGroups(){
+  const out=[],months=[...new Set(Object.values(S.interns).flatMap(i=>(i.plan||[]).map(e=>e.ym)))].sort();
+  const keys=[...new Set(Object.values(S.interns).map(shGroupKey))].sort();
+  keys.forEach(g=>{
+    const L=Object.values(S.interns).filter(i=>shGroupKey(i)===g).sort((a,b)=>a.name.localeCompare(b.name));if(!L.length)return;
+    const rows=L.map((i,k)=>[{v:k+1,s:X2.ctr},{v:i.name,s:{al:'left',b:true}}].concat(months.map(m=>{const e=planOf(i,m);if(!e)return{v:'',s:X2.ctr};return{v:(e.dept==='FROZEN'?'Frozen':e.dept)+(e.sub||e.vsub?' – '+(e.sub||e.vsub):''),s:{al:'center',wrap:true,bg:(GP_COL[e.dept]||'#FFFFFF')}};})));
+    out.push(x2Table(g[0]==='G'?'Group '+grpLabel(g.slice(1)):g,['No.','Name'].concat(months.map(fmtYmShort)),rows,{tab:'#FFD966',freeze:{r:1,c:2},widths:[5,26].concat(months.map(()=>16))}));
+  });
+  return out;
+}
+/* ---------- the zip ---------- */
+function buildExportZip(o){
+  const files=[],bx=(p,sheets)=>{const s=[].concat(sheets).filter(Boolean);if(s.length)files.push({name:p,data:x2Build(s)});},from=o.from,to=o.to,months=exMonths(from,to);
+  const tr=(k,fn)=>{try{fn();}catch(e){files.push({name:'_errors/'+k+'.txt',data:String(e&&e.message||e)});}};
+  if(o.interns)tr('interns',()=>bx('1_Interns/Interns_with_rotations.xlsx',x2Interns()));
+  if(o.rotgroup)tr('rotgroup',()=>bx('1_Interns/Rotation_by_group.xlsx',exRotGroups()));
+  if(o.oncall)ONCALL_UNITS.filter(u=>o.deps.includes(u)).forEach(u=>tr('oncall',()=>bx('2_On-call/'+fsafe(UNIT_NAME[u]||u)+' on-call '+from+' to '+to+'.xlsx',months.map(m=>exOcSheet(u,m)))));
+  if(o.alloc)EX_ALLOC.filter(c=>o.deps.includes(c.k)).forEach(c=>tr('alloc',()=>bx('3_Allocation/'+fsafe(c.n)+' allocation '+from+' to '+to+'.xlsx',months.flatMap(m=>[exAllocSheet(c,m,1),exAllocSheet(c,m,2)]))));
+  if(o.leaves)tr('leaves',()=>bx('4_Leaves/Leaves and balances.xlsx',exLeaves(from,to)));
+  if(o.logbooks)tr('logbooks',()=>bx('5_Logbooks/Logbooks.xlsx',x2Logbooks()));
+  if(o.coords)tr('coords',()=>bx('6_Coordinators/Coordinators and deputies.xlsx',x2Coordinators()));
+  if(o.requests)tr('requests',()=>bx('7_Requests/Requests.xlsx',x2Requests()));
+  if(o.holidays)tr('holidays',()=>bx('8_Calendar/Holidays.xlsx',x2Holidays()));
+  if(o.activity)tr('activity',()=>bx('9_Activity_log/Activity log.xlsx',x2Activity()));
+  return files;
+}
+function openExportOptions(){
+  const ms=Object.values(S.interns).flatMap(i=>(i.plan||[]).map(e=>e.ym)).sort(),cur=ymOf(todayStr()),from=ms[0]||cur,to=ms[ms.length-1]||cur;
+  const chk=(id,on,l)=>'<label class="inline" style="display:block;padding:5px 0"><input type="checkbox" id="'+id+'"'+(on?' checked':'')+'> '+l+'</label>';
+  openModal('<h2>Export data</h2><p class="hint" style="margin-top:0">Choose what goes into the zip file. Access codes are never included, and rota planner drafts are not included.</p>'+
+   '<div class="small" style="margin-bottom:6px"><a href="#" data-act="ex-all">Select all</a> · <a href="#" data-act="ex-none">Clear</a></div>'+
+   EXD.map(([k,l])=>chk('ex-'+k,true,esc(l))).join('')+
+   '<div class="grid2" style="margin-top:8px"><div><label for="ex-from">From month</label><input type="month" id="ex-from" value="'+from+'"></div><div><label for="ex-to">To month</label><input type="month" id="ex-to" value="'+to+'"></div></div>'+
+   '<label style="margin-top:8px">Departments <span class="muted small">(for on-call and allocation)</span></label><div>'+EXU.map(([k,l])=>'<label class="inline" style="margin-right:12px"><input type="checkbox" id="exd-'+k+'" checked> '+esc(l)+'</label>').join('')+'</div>'+
+   '<div id="ex-msg" class="small muted" style="margin-top:8px"></div><div class="foot"><button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="ex-go">Export zip</button></div>');
+}
+Object.assign(ACT,{
+  'export-all':()=>{if(isTr())openExportOptions();else exportAllData();},
+  'ex-all':()=>{EXD.forEach(([k])=>{$('ex-'+k).checked=true;});},
+  'ex-none':()=>{EXD.forEach(([k])=>{$('ex-'+k).checked=false;});},
+  'ex-go':async()=>{
+    const o={deps:EXU.filter(([k])=>$('exd-'+k).checked).map(x=>x[0]),from:$('ex-from').value,to:$('ex-to').value};EXD.forEach(([k])=>{o[k]=$('ex-'+k).checked;});
+    if(!EXD.some(([k])=>o[k]))return($('ex-msg').textContent='Tick at least one item.');
+    if(!o.from||!o.to||o.from>o.to)return($('ex-msg').textContent='Choose a period: the first month must not be after the last.');
+    $('ex-msg').textContent='Building the files…';await new Promise(r=>setTimeout(r,60));
+    let files;try{files=buildExportZip(o);}catch(e){return($('ex-msg').textContent='Could not build the export: '+(e&&e.message||e));}
+    if(!files.length)return($('ex-msg').textContent='Nothing to export for those choices.');
+    dlBytes('SMC Internship export '+todayStr()+'.zip',xlZipB(files),MIME_Z);closeModal();toast(files.length+' files saved in one zip.');logEv('Exported data ('+files.length+' files)');
+  }
+});
 
 /*V45-JS-END*/
 init();
