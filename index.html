@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>SMC Internship Program</title>
+<title>SMC Internship</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
@@ -629,6 +629,7 @@ const DEFAULT_CFG={
   min:{MED:0,MSS:0,GS:0,SSS:0,PED:0,OBG:0,ELE:0,EM:0},
   medSubs:['Cardiology','Hematology & Oncology','SCD','Nephrology','Neurology'],
   medUnits:['Pulmonology','General medicine'],
+  healthCenters:['NBB Arad', 'Muharraq', 'NBB Dair', 'BBK (Hidd)', 'Halat Bu Maher', 'Shaikh Salman', 'Naim', 'Ibn Sina', 'Al Hoora', 'Bilad Al Qadeem', 'Jidhafs', 'Shaikh Sabah Al Salem', 'Isa Town', 'Sitra', 'Ahmed Ali Kanoo', "A'ali", 'Shaikh Jaber Al Ahmed Al Sabah', 'Kuwait', 'Hamad Town', 'Mohammed Jassim Kanoo', 'Al Budaiya', 'Budaiya Coastal Clinic', 'Al Zallaq', 'Yousif Abdul Rahman Engineer', 'Hamad Kanoo', 'East Riffa', 'Jaw and Asker Clinic', 'Khalifa Town', 'Shaikh Abdulla bin Khalid Al Khalifa'],
   surgSpecs:['Neurosurgery','Pediatric surgery','Urology','Vascular surgery','Plastic surgery'],
   electives:['Anesthesia','Radiology','Dermatology','Psychiatry','ENT','Ophthalmology','Family medicine','Pathology'],
   features:{requests:'all',planner:'all',logbooks:'all',education:'off',oncall:'all'},neuroSpec:'Neurosurgery',intakeYm:'',halfHist:'2026-11:14',wards:{'2':['11, 12, 41, 42, 413','33, 43, 45, 46, 206'],'3':['11, 12, 41','33, 42, 43, 206','45, 46, 413'],'4':['11, 12, 41, 42, 413','11, 12, 41, 42, 413','33, 43, 45, 46, 206','33, 43, 45, 46, 206']},annualDays:15,sickDays:5,emergencyDays:5,warnLeft:3,capPerMonthDays:7,shiftMonthMax:6,shiftHalfMax:3,wkMonthWarn:2,wkHalfWarn:1,weekendDays:[5,6],prefix:'973',defaultNeed:2,lbBefore:14,lbAfter:14,lbPass:60
@@ -1042,7 +1043,7 @@ function parseMonthCell(raw){
   const main=parsePart(bits[0]);if(!main)return null;
   if(bits.length>1){
     const more=[];
-    bits.slice(1).forEach(b=>{const p=parsePart(b);if(!p||p.dept==='OTHER'||p.dept==='FROZEN')return;const x={dept:p.dept};['sub','vsub','fa','fb','from','to','repeat'].forEach(k=>{if(p[k])x[k]=p[k];});more.push(x);});
+    bits.slice(1).forEach(b=>{let xd='';const xm=String(b).trim().match(/^(ORT|NEURO)\b/i);if(xm){xd=xm[1].toUpperCase();b=String(b).trim().replace(/^(ORT|NEURO)/i,'Med');}const p=parsePart(b);if(p&&xd)p.dept=xd;if(!p||p.dept==='OTHER'||p.dept==='FROZEN')return;const x={dept:p.dept};['sub','vsub','fa','fb','from','to','repeat','noal'].forEach(k=>{if(p[k])x[k]=p[k];});more.push(x);});
     if(more.length)main.more=more;
   }
   return main;
@@ -1058,7 +1059,7 @@ function cleanMobile(raw){
   return{phone:pick,flag:pick?'Not an 8-digit number, please check':'No number'};
 }
 
-const APP_VERSION='4.15';
+const APP_VERSION='4.17';
 
 /* the groups a part-time intern rotates with (one row per group in the sheet) */
 function groupsOf(it){
@@ -1210,7 +1211,7 @@ function finishLogin(j){
 }
 async function doLogout(){try{await call('logout');}catch(e){}signedOut();}
 function loginView(){
-  return'<div class="claim"><h1>SMC Internship Program</h1><p>Sign in with the contact number you gave the Training department and your personal access code.</p>'+
+  return'<div class="claim"><h1>SMC Internship</h1><p>Sign in with the contact number you gave the Training department and your personal access code.</p>'+
   '<label for="lg-phone">Contact number</label><input type="tel" id="lg-phone" value="'+esc(UI.lPhone||'')+'" autocomplete="tel">'+
   '<label for="lg-code">Access code</label><input type="text" id="lg-code" value="'+esc(UI.lCode||'')+'" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase">'+
   '<div id="lg-msg">'+(UI.lMsg?'<div class="note bad">'+esc(UI.lMsg)+'</div>':'')+'</div>'+
@@ -2348,7 +2349,7 @@ function whoInfo(){
 function initials(n){return String(n||'?').replace(/^(dr|mr|ms|mrs)\.?\s+/i,'').split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase();}
 function topbarHtml(){
   const w=whoInfo();
-  return'<div class="topbar"><span class="tb-title">SMC Internship Program</span><button class="pbtn" data-act="pm-toggle" aria-label="Profile menu" aria-expanded="'+(UI.pmenu?'true':'false')+'"><span><b>'+esc(w.name)+'</b><small>'+esc(w.sub)+'</small></span><span class="av">'+esc(initials(w.name))+'</span></button>'+
+  return'<div class="topbar"><span class="tb-title">SMC Internship</span><button class="pbtn" data-act="pm-toggle" aria-label="Profile menu" aria-expanded="'+(UI.pmenu?'true':'false')+'"><span><b>'+esc(w.name)+'</b><small>'+esc(w.sub)+'</small></span><span class="av">'+esc(initials(w.name))+'</span></button>'+
     (UI.pmenu?'<div class="pmenu"><div class="pm-who"><b>'+esc(w.name)+'</b><small>'+esc(w.sub)+'</small></div>'+previewBox().replace('id="pv"','id="pv2"').replace('for="pv"','for="pv2"')+'<button class="btn" data-act="logout" style="width:100%;margin-top:10px">Sign out</button></div>':'')+'</div>';
 }
 function bottomBarHtml(){
@@ -2372,7 +2373,7 @@ function shell(content){
     if(e0().role==='training'&&n.g!==g){g=n.g;if(n.g!=='Home')navHtml+='<div class="navgroup">'+esc(g)+'</div>';}
     navHtml+='<a href="#'+n.r+'" class="'+((UI.route===n.r||(n.alt&&n.alt(UI.route)))?'on':'')+'">'+esc(n.t)+(n.badge?'<span class="badge">'+n.badge+'</span>':'')+'</a>';
   });
-  return topbarHtml()+'<div class="app"><aside class="side"><div class="brand">SMC Internship Program<small>Rotations and on-call</small></div>'+meBox()+'<nav class="nav" aria-label="Main">'+navHtml+'</nav>'+previewBox()+'</aside><main class="main" id="main">'+previewBanner()+verBanner()+content+'</main></div>'+bottomBarHtml()+moreSheetHtml();
+  return topbarHtml()+'<div class="app"><aside class="side"><div class="brand">SMC Internship</div>'+meBox()+'<nav class="nav" aria-label="Main">'+navHtml+'</nav>'+previewBox()+'</aside><main class="main" id="main">'+previewBanner()+verBanner()+content+'</main></div>'+bottomBarHtml()+moreSheetHtml();
 }
 function e0(){return E();}
 
@@ -3279,7 +3280,7 @@ function parseMonthCell(raw){
   const main=parsePart(bits[0]);if(!main)return null;
   if(bits.length>1){
     const more=[];
-    bits.slice(1).forEach(b=>{const p=parsePart(b);if(!p||p.dept==='OTHER'||p.dept==='FROZEN')return;const x={dept:p.dept};['sub','vsub','fa','fb','from','to','repeat'].forEach(k=>{if(p[k])x[k]=p[k];});more.push(x);});
+    bits.slice(1).forEach(b=>{let xd='';const xm=String(b).trim().match(/^(ORT|NEURO)\b/i);if(xm){xd=xm[1].toUpperCase();b=String(b).trim().replace(/^(ORT|NEURO)/i,'Med');}const p=parsePart(b);if(p&&xd)p.dept=xd;if(!p||p.dept==='OTHER'||p.dept==='FROZEN')return;const x={dept:p.dept};['sub','vsub','fa','fb','from','to','repeat','noal'].forEach(k=>{if(p[k])x[k]=p[k];});more.push(x);});
     if(more.length)main.more=more;
   }
   return main;
@@ -3372,7 +3373,7 @@ function topbarHtml(){
       previewBox().replace('id="pv"','id="pv2"').replace('for="pv"','for="pv2"')+
       roleSwitchBtn(true)+themeSeg()+'<button class="btn" data-act="logout" style="width:100%;margin-top:10px">Sign out</button><button class="btn ghost sm" data-act="logout-all" style="width:100%;margin-top:4px">Sign out on all devices</button></div>';
   }
-  return'<div class="topbar"><span class="tb-title">SMC Internship Program</span><button class="pbtn" data-act="pm-toggle" aria-label="Profile menu" aria-expanded="'+(UI.pmenu?'true':'false')+'"><span><b>'+esc(w.name)+'</b><small>'+esc(w.sub)+'</small></span><span class="av">'+esc(initials(w.name))+'</span></button>'+panel+'</div>';
+  return'<div class="topbar"><span class="tb-title">SMC Internship</span><button class="pbtn" data-act="pm-toggle" aria-label="Profile menu" aria-expanded="'+(UI.pmenu?'true':'false')+'"><span><b>'+esc(w.name)+'</b><small>'+esc(w.sub)+'</small></span><span class="av">'+esc(initials(w.name))+'</span></button>'+panel+'</div>';
 }
 Object.assign(ACT,{
   'logout-all':async()=>{try{await call('signoutall');}catch(e){}signedOut();},
@@ -3752,7 +3753,7 @@ Object.assign(ACT,{
 function clientId(){try{let c=localStorage.getItem('ib_cid');if(!c){c=Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem('ib_cid',c);}return c;}catch(e){return'';}}
 function pageLink(){return location.origin+location.pathname;}
 function loginView(){
-  return'<div class="claim"><h1>SMC Internship Program</h1><p>Sign in with the contact number you gave the Training department and your personal access code.</p>'+
+  return'<div class="claim"><h1>SMC Internship</h1><p>Sign in with the contact number you gave the Training department and your personal access code.</p>'+
   '<label for="lg-phone">Contact number</label><input type="tel" id="lg-phone" value="'+esc(UI.lPhone||'')+'" autocomplete="tel">'+
   '<label for="lg-code">Access code</label><input type="text" id="lg-code" value="'+esc(UI.lCode||'')+'" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase">'+
   '<div id="lg-msg">'+(UI.lMsg?'<div class="note '+(UI.lOk?'ok':'bad')+'">'+esc(UI.lMsg)+'</div>':'')+'</div>'+
@@ -3985,6 +3986,17 @@ document.addEventListener('change',ev=>{const t=ev.target;if(!t||!t.dataset||t.d
 /* ===================== version 4.7 additions ===================== */
 /* ---------- change log (Training, Setup page) ---------- */
 const CHANGELOG=[
+ {v:'4.17',t:'Surgical fix, holidays preset, health centers',items:[
+  'Fix: an Orthopedics or Neurosurgery second half in a Surgical subspecialty month is no longer lost when the Sheet is re-read.',
+  'App name is now SMC Internship; the “Rotations and on-call” line under it is removed.',
+  'Setup, Calendar: “Restore standard holidays” adds any missing standard holiday. Islamic holidays are preloaded with tentative dates, and Prophet’s Birthday is added.',
+  'Setup, Lists: Health centers list (Bahrain, editable).',
+  'Send access codes now shows the exact error Google returns, with a hint when the email permission is missing.'
+ ]},
+ {v:'4.16',t:'Fix: holidays no longer disappear',items:[
+  'Holiday rules (fixed and Islamic dates) were missing from the server’s quick copy of the data, so a later save could wipe them. They are now kept with the rest of the data.',
+  'Compensation days are never saved as ordinary flagged days.'
+ ]},
  {v:'4.15',t:'Compensation days for holidays on a weekend',items:[
   'When a holiday falls on a weekend day, the app proposes a compensation day on the next working day, marked Tentative. In Setup, Calendar, Compensation days, change the date, confirm it, or choose No compensation.',
   'A compensation day counts as a holiday in the on-call rota, the leave day counts and the calendar.'
@@ -7000,7 +7012,7 @@ Object.assign(ACT,{
   $('sc-msg').innerHTML='<div class="note info">Sending…</div>';
   try{
    const j=await call('sendcodes',{ids,mode:'all',kinds:['intern'],link:pageLink()});
-   $('sc-msg').innerHTML='<div class="note ok"><b>'+j.sent+' of '+j.total+' sent.</b>'+(j.left?'<br>'+j.left+' are left because of the daily email limit. Send them again tomorrow.':'')+(j.noEmail.length?'<br>Not sent, no email on file: '+esc(j.noEmail.slice(0,20).join(', '))+(j.noEmail.length>20?' and '+(j.noEmail.length-20)+' more':'')+'.':'')+(j.failed.length?'<br>Failed: '+esc(j.failed.slice(0,20).join(', '))+'.':'')+'</div>';
+   $('sc-msg').innerHTML='<div class="note ok"><b>'+j.sent+' of '+j.total+' sent.</b>'+(j.left?'<br>'+j.left+' are left because of the daily email limit. Send them again tomorrow.':'')+(j.noEmail.length?'<br>Not sent, no email on file: '+esc(j.noEmail.slice(0,20).join(', '))+(j.noEmail.length>20?' and '+(j.noEmail.length-20)+' more':'')+'.':'')+(j.failed.length?'<br>Failed: '+esc(j.failed.slice(0,20).join(', '))+'.'+(j.err?'<br><b>Google says:</b> '+esc(j.err)+(/send_mail|permission|authori/i.test(j.err)?'<br>Email permission missing. In Apps Script open Project Settings, tick “Show appsscript.json”, add the script.send_mail scope to oauthScopes, save, run any function once to approve it, then deploy a new version.':''):''):'')+'</div>';
    UI.sentIds=Object.assign(UI.sentIds||{},{});
   }catch(e){$('sc-msg').innerHTML='<div class="note bad">'+esc(e.message)+'</div>';}
  }
@@ -7017,10 +7029,10 @@ function holExpandBase(manual,rules){
   });
   return Object.values(out).sort((a,b)=>a.d<b.d?-1:1);
 }
-function holManual(){return S.holidays.filter(h=>!h.rule);}
+function holManual(){return S.holidays.filter(h=>!h.rule&&!h.comp);}
 async function saveHolidays(list,rules){return qwrite('holidays/main',async()=>{try{
   if(rules)S.holRules=rules;
-  const man=(list||holManual()).filter(h=>!h.rule);
+  const man=(list||holManual()).filter(h=>!h.rule&&!h.comp);
   S.holidays=holExpand(man,S.holRules||[]);scheduleRender();
   await send([{op:'set',col:'holidays',id:'main',data:{dates:man,rules:S.holRules||[]}}]);}catch(e){}});}
 async function toggleHoliday(date,label,on){
@@ -7049,7 +7061,7 @@ function holPanel(){
    (unconf.length?'<div class="note info small">'+unconf.length+' with dates are still tentative. They count in the rota planning and show to interns as tentative until you confirm them.</div>':'')+
    '<h3 style="margin:14px 0 6px">Fixed dates (repeat every year)</h3><ul class="list">'+fx.map(r=>'<li><span>'+r.dd+' '+HOL_MON[r.m-1]+' · '+esc(r.label)+'</span><button class="btn sm" data-act="hol-rule-del" data-id="'+r.id+'">Remove</button></li>').join('')+'</ul>'+
    '<div class="row" style="gap:6px;margin-top:8px;align-items:end"><div><label for="hf-d">Day</label><input type="number" min="1" max="31" id="hf-d" style="width:70px"></div><div><label for="hf-m">Month</label><select id="hf-m">'+HOL_MON.map((m,i)=>'<option value="'+(i+1)+'">'+m+'</option>').join('')+'</select></div><div style="flex:1"><label for="hf-n">Name</label><input type="text" id="hf-n"></div><button class="btn sm pri" data-act="hol-fx-add">Add</button></div>'+
-   '<h3 style="margin:18px 0 6px">Islamic holidays (Hijri year)</h3><p class="hint" style="margin-top:0">Set the Gregorian first and last day. A holiday can last several days. Save as Tentative until the date is announced, then Confirmed.</p>'+
+   '<div class="row" style="margin-top:10px"><button class="btn sm" data-act="hol-restore">Restore standard holidays</button><span class="small muted">Adds any standard holiday that is missing. Nothing you already set is changed.</span></div>'+'<h3 style="margin:18px 0 6px">Islamic holidays (Hijri year)</h3><p class="hint" style="margin-top:0">Set the Gregorian first and last day. A holiday can last several days. Save as Tentative until the date is announced, then Confirmed.</p>'+
    years.map(y=>'<h4 style="margin:10px 0 4px">'+y+' AH</h4><ul class="list">'+isl.filter(r=>r.hy===y).map(row).join('')+'</ul>').join('')+
    '<div class="row" style="gap:6px;margin-top:8px;align-items:end"><div><label for="hi-y">Hijri year</label><input type="number" id="hi-y" min="1440" max="1500" value="'+(years.length?years[years.length-1]+1:1450)+'" style="width:90px"></div><div style="flex:1"><label for="hi-n">Name</label><input type="text" id="hi-n"></div><button class="btn sm pri" data-act="hol-isl-add">Add</button></div>'+
    '<h3 style="margin:18px 0 6px">Other flagged days</h3>'+(others.length?'<ul class="list">'+others.map(h=>'<li><span>'+fmtDateY(h.d)+' '+esc(h.label||'')+'</span><button class="btn sm" data-act="hol-del-setup" data-d="'+h.d+'">Remove</button></li>').join('')+'</ul>':'<p class="muted small" style="margin:0">None. Flag single days from the on-call calendar.</p>')+
@@ -7622,7 +7634,7 @@ function setSecHtml(k){
     '<section class="panel" style="margin-top:14px"><h2>Warnings <span class="muted small">· allowed with a warning</span></h2>'+setNum('cf-wmax','Weekend and holiday days in a month',c.wkMonthWarn)+setNum('cf-whmax','Weekend and holiday days in each half',c.wkHalfWarn)+'</section>'+
     '<section class="panel" style="margin-top:14px"><h2>Planning</h2>'+setNum('cf-need','Interns needed per day',c.defaultNeed,'Suggested when planning.')+setNum('cf-half','Last day of the first half',halfDay(ymOf(todayStr())),'Used for surgical splits and General surgery halves.')+
     '<h3 style="margin:14px 0 4px;font-size:15px">Surgical wards by position</h3><p class="hint" style="margin-top:0">One line per position, first position first. Used for 2, 3 and 4 interns on a day.</p>'+['2','3','4'].map(n=>'<label for="cf-w'+n+'">'+n+' interns</label><textarea id="cf-w'+n+'" rows="'+n+'">'+esc(((c.wards||{})[n]||[]).join('\n'))+'</textarea>').join('')+'</section>';
-  if(k==='lists')return'<section class="panel"><h2>Medicine units</h2>'+leEditor('cf-mu',c.medUnits||[],'Interns on Medicine are placed in one of these. Removing a unit moves its interns to Not assigned.')+'</section>'+
+  if(k==='lists')return'<section class="panel"><h2>Health centers</h2>'+leEditor('cf-hc',c.healthCenters||[],'Government health centers (Ministry of Health, Bahrain) used for the Family medicine half of the INH rotation. Please check the list.')+'</section><section class="panel"><h2>Medicine units</h2>'+leEditor('cf-mu',c.medUnits||[],'Interns on Medicine are placed in one of these. Removing a unit moves its interns to Not assigned.')+'</section>'+
     '<section class="panel" style="margin-top:14px"><h2>Medical subspecialties</h2>'+leEditor('cf-sub',c.medSubs)+'</section>'+
     '<section class="panel" style="margin-top:14px"><h2>Surgical subspecialties</h2>'+leEditor('cf-spec',c.surgSpecs)+setRow('Subspecialty with its own coordinators and rota','Must match its name in the list above. Interns doing it are placed on their own rota.','<input type="text" id="cf-neuro" value="'+esc(c.neuroSpec||'')+'">')+'</section>'+
     '<section class="panel" style="margin-top:14px"><h2>Electives interns can choose</h2>'+leEditor('cf-ele',c.electives)+'</section>';
@@ -7636,7 +7648,7 @@ function setSecHtml(k){
       '<section class="panel dzone" style="margin-top:14px"><h2 style="color:var(--bad)">Clear all data</h2><p class="hint" style="margin-top:0">Deletes every intern, plan, on-call rota, request, logbook record and coordinator so you can start fresh. Training members, settings and holiday rules stay. An Excel backup downloads first, and you type a word to confirm.</p><button class="btn bad" data-act="clear-all">Clear all data…</button></section>';
   }
   if(k==='activity')return'<section class="panel"><h2>Activity log</h2><p class="hint" style="margin-top:0">The latest 100 changes, with who made them.</p>'+(S.log.length?'<div class="scroll" style="max-height:70vh"><table class="tbl"><thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead><tbody>'+S.log.map(l=>'<tr><td class="small" style="white-space:nowrap">'+fmtTs(l.at)+'</td><td>'+esc(whoName(l.by))+'</td><td>'+esc(l.text)+'</td></tr>').join('')+'</tbody></table></div>':emptyBox('Nothing has been recorded yet.'))+'</section>';
-  if(k==='about')return'<section class="panel"><h2>SMC Internship Program</h2><p class="small" style="margin:0">Page version '+APP_VERSION+'. Google script version '+(SERVER_VER||'older than 4.1')+'.</p></section>'+changelogPanel();
+  if(k==='about')return'<section class="panel"><h2>SMC Internship</h2><p class="small" style="margin:0">Page version '+APP_VERSION+'. Google script version '+(SERVER_VER||'older than 4.1')+'.</p></section>'+changelogPanel();
   return'';
 }
 function viewSetup(){
@@ -7678,7 +7690,7 @@ async function saveSetup(){
   {const hv=n('cf-half'),cur=ymOf(todayStr());if(!Number.isFinite(hv)||hv<5||hv>27)bad='The last day of the first half must be between 5 and 27.';else if(hv!==halfDay(cur)){const m={};String(CFG.halfHist||'').split(';').forEach(x=>{const a=x.trim().split(':');if(a.length===2)m[a[0]]=a[1];});m[cur]=String(hv);cfg.halfHist=Object.keys(m).sort().map(k=>k+':'+m[k]).join(';');}else cfg.halfHist=CFG.halfHist;}
   cfg.weekendDays=[...document.querySelectorAll('input[name=cf-wk]:checked')].map(x=>+x.value);
   cfg.prefix=$('cf-prefix').value.replace(/\D/g,'');cfg.neuroSpec=$('cf-neuro').value.trim();cfg.intakeYm=/^\d{4}-\d{2}$/.test($('cf-intake').value)?$('cf-intake').value:'';cfg.wards={};['2','3','4'].forEach(k=>{cfg.wards[k]=readLines('cf-w'+k);});
-  cfg.medSubs=readLines('cf-sub');cfg.medUnits=readLines('cf-mu');cfg.surgSpecs=readLines('cf-spec');cfg.electives=readLines('cf-ele');
+  cfg.medSubs=readLines('cf-sub');cfg.medUnits=readLines('cf-mu');cfg.healthCenters=readLines('cf-hc');cfg.surgSpecs=readLines('cf-spec');cfg.electives=readLines('cf-ele');
   cfg.features=typeof featRead==='function'?featRead():(CFG.features||{});
   if(bad){toast(bad);return;}
   UI.setupDirty=false;UI.setupDraft=null;
@@ -7784,6 +7796,18 @@ Object.assign(ACT,{
   'comp-none':el=>compSet(el.dataset.d,{d:'',status:'confirmed'}).then(()=>logEv('No compensation day for '+fmtDateY(el.dataset.d))),
   'comp-auto':el=>compSet(el.dataset.d,null).then(()=>logEv('Reset the compensation day for '+fmtDateY(el.dataset.d)))
 });
+
+/* ===== v4.17 restore standard holidays ===== */
+const STD_FIXED=[['New Year’s Day',1,1],['Labour Day',5,1],['National Day',12,16],['National Day (second day)',12,17]];
+const STD_ISL=[[1447,'Eid al-Fitr','2026-03-20'],[1447,'Arafat Day','2026-05-26'],[1447,'Eid al-Adha','2026-05-27'],[1448,'Islamic New Year','2026-06-16'],[1448,'Ashura','2026-06-25'],[1448,'Prophet’s Birthday','2026-08-25'],[1448,'Eid al-Fitr','2027-03-09'],[1448,'Arafat Day','2027-05-15'],[1448,'Eid al-Adha','2027-05-16'],[1449,'Islamic New Year','2027-06-06'],[1449,'Ashura','2027-06-15'],[1449,'Prophet’s Birthday','2027-08-14'],[1449,'Eid al-Fitr','2028-02-26'],[1449,'Arafat Day','2028-05-04'],[1449,'Eid al-Adha','2028-05-05']];
+ACT['hol-restore']=()=>{
+  const rules=(S.holRules||[]).map(r=>Object.assign({},r));let n=0;
+  STD_FIXED.forEach(h=>{if(!rules.some(r=>r.kind==='fixed'&&r.label===h[0])){rules.push({id:holRuleId(),kind:'fixed',label:h[0],m:h[1],dd:h[2]});n++;}});
+  STD_ISL.forEach(h=>{const r=rules.find(x=>x.kind==='islamic'&&x.label===h[1]&&x.hy===h[0]);
+    if(!r){rules.push({id:holRuleId(),kind:'islamic',label:h[1],hy:h[0],from:h[2],to:h[2],status:'tentative',ax:h[2]});n++;}
+    else if(!r.from){r.from=h[2];r.to=h[2];r.status='tentative';r.ax=h[2];n++;}});
+  return saveHolidays(null,rules).then(()=>{toast(n?n+' standard holidays added (tentative until you confirm them).':'Nothing was missing.');logEv('Restored standard holidays');});
+};
 
 /*V45-JS-END*/
 init();
