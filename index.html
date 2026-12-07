@@ -1063,7 +1063,7 @@ function cleanMobile(raw){
   return{phone:pick,flag:pick?'Not an 8-digit number, please check':'No number'};
 }
 
-const APP_VERSION='4.26';
+const APP_VERSION='4.27';
 
 /* the groups a part-time intern rotates with (one row per group in the sheet) */
 function groupsOf(it){
@@ -3992,6 +3992,10 @@ document.addEventListener('change',ev=>{const t=ev.target;if(!t||!t.dataset||t.d
 /* ===================== version 4.7 additions ===================== */
 /* ---------- change log (Training, Setup page) ---------- */
 const CHANGELOG=[
+ {v:'4.27',t:'AMH and INH: Ophthalmology week, subspecialty names, one clean-up',items:[
+  'An AMH intern\u2019s surgical subspecialty month is split on its own: the subspecialty from day 1 to 22, then Ophthalmology from the 23rd to the end of the month. This happens when a sheet is imported and in the clean-up below.',
+  'The subspecialty is matched to the app\u2019s own list, so \u201cPaeds Surgery\u201d becomes Pediatric surgery and the intern is allocated under it, not under Other. The split window opens with the right unit selected.',
+  'Setup \u2192 Data has one \u201cFix AMH and INH interns\u201d panel. It lists every change first (names, the Ophthalmology split, unreadable months) and saves only when you press Apply.']},
  {v:'4.26',t:'Import a rota or an allocation sheet from a PDF',items:[
   'Every upload that took an Excel file or a CSV now takes a PDF as well: the rota import, the allocation sheet and the sheet of interns. The words are read out of the PDF and laid back out as rows and columns.',
   'It needs a PDF with real text in it. A scan or a photo saved as a PDF holds only a picture, and the app says so instead of failing quietly.',
@@ -10087,6 +10091,141 @@ saParse=function(sheets){
   if(!out.ym)out.notes.push('Could not read the month from the title (expected “01-14 / Nov / 2026”). Using '+fmtYm(UI.sgYm||ymOf(todayStr()))+', first half.');
   return out;
 };
+
+/* ===== v4.27 AMH and INH: subspecialty names, the Ophthalmology week, and one clean-up =====
+   - A surgical subspecialty month of an AMH intern is split on its own:
+     the subspecialty from day 1 to 22, Ophthalmology from the 23rd to month end.
+   - The subspecialty is matched to the app's own list ("Paeds Surgery" becomes
+     "Pediatric surgery"), so the intern is allocated under it and not under Other.
+   - Setup → Data: one "Fix AMH and INH interns" button that shows every change first. */
+
+/* ---------- match a written subspecialty to the app's list ---------- */
+function visCanon(t){
+  const s=String(t||'').trim();if(!s)return s;
+  const L=(CFG.surgSpecs||[]).concat(CFG.neuroSpec?[CFG.neuroSpec]:[]);
+  const exact=L.find(x=>String(x).toLowerCase()===s.toLowerCase());if(exact)return exact;
+  const rules=[[/\bpa?e?d\w*/i,'ped'],[/\buro/i,'uro'],[/\bvasc/i,'vasc'],[/\bplast/i,'plas'],[/\bneuro/i,'neuro']];
+  for(const [re,key] of rules)if(re.test(s)){const f=L.find(x=>String(x).toLowerCase().indexOf(key)>=0);if(f)return f;}
+  if(/\bortho/i.test(s))return'Orthopedics';
+  return s;
+}
+const visOphName=()=>(CFG.electives||[]).find(x=>/ophthal/i.test(x))||'Ophthalmology';
+
+/* ---------- one plan entry: tidy the names and add the Ophthalmology week ---------- */
+function visFixEntry(e,aff){
+  const n=JSON.parse(JSON.stringify(e)),notes=[];
+  const fixP=p=>{
+    if(p.dept==='SSS'&&p.vsub){const c=visCanon(p.vsub);if(c!==p.vsub){notes.push('“'+p.vsub+'” is now '+c);p.vsub=c;}}
+    if(p.dept==='ELE'&&p.sub&&/^opth?al/i.test(p.sub)&&p.sub!==visOphName()){notes.push('“'+p.sub+'” is now '+visOphName());p.sub=visOphName();}
+  };
+  fixP(n);(n.more||[]).forEach(fixP);
+  if(aff==='AMH'&&n.dept==='SSS'&&n.vsub&&!/ortho|ophthal|^ent$/i.test(n.vsub)&&!n.more&&!n.from&&!n.to&&!n.split){
+    n.to=VIS_EXTRA_FROM-1;
+    n.more=[{dept:'ELE',sub:visOphName(),from:VIS_EXTRA_FROM}];
+    notes.push(n.vsub+' 1–'+(VIS_EXTRA_FROM-1)+', then '+visOphName()+' from the '+VIS_EXTRA_FROM+'rd');
+  }
+  return{e:n,notes};
+}
+
+/* ---------- a sheet import does the same on the way in ---------- */
+(function(){
+  const _ab=analyzeBatch;
+  analyzeBatch=function(rows){
+    const res=_ab.apply(this,arguments);
+    if(!res||!res.ext)return res;
+    res.ext.forEach(x=>{
+      const aff=x.updateId&&S.interns[x.updateId]&&(affilOf(S.interns[x.updateId])==='AMH'||affilOf(S.interns[x.updateId])==='INH')?affilOf(S.interns[x.updateId]):x.affil;
+      x.plan=(x.plan||[]).map(e=>visFixEntry(e,aff).e);
+    });
+    return res;
+  };
+})();
+
+/* ---------- what the clean-up would change ---------- */
+function visFixList(){
+  const out=[];
+  Object.values(S.interns).forEach(it=>{
+    const aff=affilOf(it);if(aff!=='AMH'&&aff!=='INH')return;
+    (it.plan||[]).forEach(e=>{
+      if(e.dept==='OTHER'){out.push({it,ym:e.ym,kind:'clear',what:'Could not be read when imported. It goes back to “'+aff+' rotation” and holds no slot with us.'});return;}
+      const r=visFixEntry(e,aff);
+      if(r.notes.length)out.push({it,ym:e.ym,kind:'fix',what:r.notes.join(' · ')});
+    });
+    const sg=S.surgery&&S.surgery[it.id];
+    if(sg&&sg.spec){const c=visCanon(sg.spec);if(c!==sg.spec)out.push({it,ym:'',kind:'spec',spec:c,what:'Subspecialty “'+sg.spec+'” is now '+c});}
+  });
+  return out.sort((a,b)=>a.it.name.localeCompare(b.it.name)||String(a.ym).localeCompare(String(b.ym)));
+}
+function visFixOpen(){
+  const list=visFixList();
+  if(!list.length)return toast('Nothing to fix. Every AMH and INH intern is already in order.');
+  const people=new Set(list.map(x=>x.it.id)).size,split=list.filter(x=>x.kind==='fix'&&/Ophthalmology|Ophthal/.test(x.what)&&/then/.test(x.what)).length,clear=list.filter(x=>x.kind==='clear').length;
+  const show=list.slice(0,80);
+  openModal('<h2>Fix AMH and INH interns</h2>'+
+    '<p class="hint" style="margin-top:0">Nothing has changed yet. '+plural(list.length,'change')+' on '+plural(people,'intern')+(split?' · '+plural(split,'month')+' split with the Ophthalmology week':'')+(clear?' · '+plural(clear,'unreadable month')+' cleared':'')+'. Only AMH and INH interns are touched, and only the months listed here.</p>'+
+    '<div style="max-height:340px;overflow:auto"><table class="tbl small"><thead><tr><th>Intern</th><th>Month</th><th>What changes</th></tr></thead><tbody>'+
+    show.map(x=>'<tr><td>'+esc(x.it.name)+'</td><td>'+(x.ym?esc(fmtYm(x.ym)):'—')+'</td><td>'+esc(x.what)+'</td></tr>').join('')+'</tbody></table></div>'+
+    (list.length>show.length?'<p class="hint">…and '+(list.length-show.length)+' more.</p>':'')+
+    '<div class="foot"><button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="vis-fix-go">Apply '+plural(list.length,'change')+'</button></div>',true);
+}
+async function visFixGo(){
+  const list=visFixList();closeModal();if(!list.length)return;
+  const ids=[...new Set(list.map(x=>x.it.id))];let ok=0;
+  for(const id of ids){
+    const it=S.interns[id];if(!it)continue;const aff=affilOf(it);
+    if(list.some(x=>x.it.id===id&&(x.kind==='fix'||x.kind==='clear'))){
+      await mut('interns',id,b=>{
+        const plan=(b.plan||[]).filter(e=>e.dept!=='OTHER').map(e=>visFixEntry(e,aff).e);
+        const nb=Object.assign({},b,{plan});if(plan.length)nb.startYm=plan[0].ym;return nb;
+      });
+    }
+    const sp=list.find(x=>x.it.id===id&&x.kind==='spec');
+    if(sp)await mut('surgery',id,b=>Object.assign({},b,{spec:sp.spec}));
+    ok++;
+  }
+  logEv('Fixed '+list.length+' things on '+ok+' AMH or INH interns');
+  scheduleRender();toast('Fixed '+plural(list.length,'change')+' on '+plural(ok,'intern')+'.');
+}
+Object.assign(ACT,{'vis-fix':visFixOpen,'vis-fix-go':visFixGo});
+
+/* ---------- Setup → Data: one panel for all of it ---------- */
+(function(){
+  const _ss=setSecHtml;
+  setSecHtml=function(k){
+    let h=_ss(k);
+    if(k==='data'&&isTr()){
+      const n=visFixList().length;
+      const panel='<section class="panel" style="margin-top:14px"><h2>Fix AMH and INH interns</h2>'+
+        (n?'<p class="hint" style="margin-top:0"><b>'+plural(n,'thing')+'</b> to fix on the visiting interns: subspecialties written in their own words, the Ophthalmology week at the end of an AMH surgical month, and months that could not be read. You see every change before anything is saved.</p><button class="btn" data-act="vis-fix">Review the changes</button>'
+          :'<p class="hint" style="margin-top:0">Nothing to fix. Every AMH and INH intern is in order.</p>')+'</section>';
+      h=h.replace(/<section class="panel" style="margin-top:14px"><h2>Months that could not be read<\/h2>[\s\S]*?<\/section>/,panel);
+    }
+    return h;
+  };
+})();
+
+/* ---------- the split window keeps the Ophthalmology week ---------- */
+/* The window lists the subspecialty and firm placements only. The fixed week
+   (Ophthalmology, ENT…) is not in its list, so saving used to drop it and the
+   check called its days empty. Keep it, and count its days as taken. */
+(function(){
+  const fixedOf=(it,ym)=>{const e=entryAt(it,ym);return e&&e.dept==='SSS'?entryParts(e).slice(1).filter(p=>p.dept==='ELE'&&electiveUnit(p.sub)!=='GS'&&electiveUnit(p.sub)!=='SSS'):[];};
+  const _ab=alBuild;
+  alBuild=function(it,ym,list){
+    const r=_ab.apply(this,arguments),fx=fixedOf(it,ym);
+    if(fx.length&&r&&r.entry&&r.entry.dept==='SSS'&&!(r.entry.more||[]).some(p=>p.dept==='ELE'))r.entry.more=(r.entry.more||[]).concat(JSON.parse(JSON.stringify(fx)));
+    return r;
+  };
+  const _ac=alCheck;
+  alCheck=function(list,ym){
+    let l=list;
+    if(UI.alSp&&UI.alSp.ym===ym&&S.interns[UI.alSp.id]){
+      const it=S.interns[UI.alSp.id],dm=dim(ym);
+      l=list.concat(fixedOf(it,ym).map(p=>({val:'X:ELE',from:p.from||1,to:p.to||dm})));
+    }
+    return _ac.call(this,l,ym);
+  };
+})();
 
 /*V45-JS-END*/
 init();
