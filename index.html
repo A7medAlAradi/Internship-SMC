@@ -633,7 +633,7 @@ const DEFAULT_CFG={
   healthCenters:['NBB Arad', 'Muharraq', 'NBB Dair', 'BBK (Hidd)', 'Halat Bu Maher', 'Shaikh Salman', 'Naim', 'Ibn Sina', 'Al Hoora', 'Bilad Al Qadeem', 'Jidhafs', 'Shaikh Sabah Al Salem', 'Isa Town', 'Sitra', 'Ahmed Ali Kanoo', "A'ali", 'Shaikh Jaber Al Ahmed Al Sabah', 'Kuwait', 'Hamad Town', 'Mohammed Jassim Kanoo', 'Al Budaiya', 'Budaiya Coastal Clinic', 'Al Zallaq', 'Yousif Abdul Rahman Engineer', 'Hamad Kanoo', 'East Riffa', 'Jaw and Asker Clinic', 'Khalifa Town', 'Shaikh Abdulla bin Khalid Al Khalifa'],
   surgSpecs:['Neurosurgery','Pediatric surgery','Urology','Vascular surgery','Plastic surgery'],
   electives:['Anesthesia','Radiology','Dermatology','Psychiatry','ENT','Ophthalmology','Family medicine','Pathology'],
-  features:{requests:'all',planner:'all',logbooks:'all',education:'off',oncall:'all'},neuroSpec:'Neurosurgery',intakeYm:'',halfHist:'2026-11:14',wards:{'2':['11, 12, 41, 42, 413','33, 43, 45, 46, 206'],'3':['11, 12, 41','33, 42, 43, 206','45, 46, 413'],'4':['11, 12, 41, 42, 413','11, 12, 41, 42, 413','33, 43, 45, 46, 206','33, 43, 45, 46, 206']},annualDays:15,sickDays:5,emergencyDays:5,warnLeft:3,capPerMonthDays:7,shiftMonthMax:6,shiftHalfMax:3,wkMonthWarn:2,wkHalfWarn:1,weekendDays:[5,6],prefix:'973',defaultNeed:2,lbBefore:14,lbAfter:14,lbPass:60
+  features:{requests:'all',planner:'all',logbooks:'all',attendance:'off',education:'off',oncall:'all'},neuroSpec:'Neurosurgery',intakeYm:'',halfHist:'',wards:{'2':['11, 12, 41, 42, 413','33, 43, 45, 46, 206'],'3':['11, 12, 41','33, 42, 43, 206','45, 46, 413'],'4':['11, 12, 41, 42, 413','11, 12, 41, 42, 413','33, 43, 45, 46, 206','33, 43, 45, 46, 206']},annualDays:15,sickDays:5,emergencyDays:5,warnLeft:3,capPerMonthDays:7,shiftMonthMax:6,shiftHalfMax:3,wkMonthWarn:2,wkHalfWarn:1,weekendDays:[5,6],prefix:'973',defaultNeed:2,lbBefore:14,lbAfter:14,lbPass:60
 };
 
 /* ============ Small helpers ============ */
@@ -669,7 +669,7 @@ function chip(u,label,extra){return '<span class="chip '+(extra||'')+'" style="-
 function downloadCsv(rows){return rows.map(r=>r.map(c=>{c=String(c==null?'':c);return /[",\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c;}).join(',')).join('\r\n');}
 
 /* ============ State (shared) ============ */
-const S={config:null,interns:{},people:{},requests:{},checklists:{},surgery:{},oncall:{},eshift:{},holidays:[],log:[],firmstaff:{},notices:{},absences:{},profreq:{},logbooks:{},rotaplan:{},rotaver:{},rotadata:{},sessions:{},inotices:{},presentN:{},board:{GS:{},SSS:{}},peerLeave:[],leaveFlags:{}};
+const S={config:null,interns:{},people:{},requests:{},checklists:{},surgery:{},oncall:{},eshift:{},holidays:[],log:[],firmstaff:{},notices:{},absences:{},profreq:{},logbooks:{},attendance:{},rotaplan:{},rotaver:{},rotadata:{},sessions:{},inotices:{},presentN:{},board:{GS:{},SSS:{}},peerLeave:[],leaveFlags:{}};
 let CFG=mergeCfg(null);
 function mergeCfg(c){
   c=c||{};const d=DEFAULT_CFG;
@@ -696,7 +696,7 @@ function validatePlan(plan,cfg){
 function entryAt(it,ym){return ((it&&it.plan)||[]).find(e=>e.ym===ym)||null;}
 function entryParts(e){return[e].concat((e&&e.more)||[]);}
 /* last day of the first half of a month: the default changes from a given month onward; earlier months keep what applied then (15 before the first entry) */
-function halfDay(ym){let d=15;String(CFG.halfHist||'').split(';').map(x=>x.trim().split(':')).filter(a=>a.length===2&&/^\d{4}-\d{2}$/.test(a[0])&&+a[1]>=5&&+a[1]<=27).sort((a,b)=>a[0]<b[0]?-1:1).forEach(a=>{if(a[0]<=ym)d=+a[1];});return d;}
+function halfDay(ym){let d=15;String(CFG.halfHist||'').split(';').map(x=>x.trim().split(':')).filter(a=>a.length===2&&/^\d{4}-\d{2}$/.test(a[0])&&+a[1]>=5&&+a[1]<=27&&!(a[0]==='2026-11'&&a[1]==='14')).sort((a,b)=>a[0]<b[0]?-1:1).forEach(a=>{if(a[0]<=ym)d=+a[1];});return d;}
 function partAt(e,day){return entryParts(e).find(p=>day>=(p.from||1)&&day<=(p.to||31))||null;}
 function placementAt(it,date,surg){
   const e=entryAt(it,ymOf(date));if(!e||e.dept==='FROZEN')return null;
@@ -1063,7 +1063,7 @@ function cleanMobile(raw){
   return{phone:pick,flag:pick?'Not an 8-digit number, please check':'No number'};
 }
 
-const APP_VERSION='4.27';
+const APP_VERSION='4.28';
 
 /* the groups a part-time intern rotates with (one row per group in the sheet) */
 function groupsOf(it){
@@ -1103,7 +1103,7 @@ async function loadAll(){
   const j=await call('load');
   const d=j.data;
   S.interns=d.interns||{};S.people=d.people||{};S.requests=d.requests||{};S.checklists=d.checklists||{};S.surgery=d.surgery||{};S.oncall=d.oncall||{};
-  S.eshift=d.eshift||{};S.idnos=d.idnos||{};S.firmstaff=d.firmstaff||{};S.notices=d.notices||{};S.absences=d.absences||{};S.profreq=d.profreq||{};S.logbooks=d.logbooks||{};S.rotaplan=d.rotaplan||{};S.rotaver=d.rotaver||{};S.rotaLabel=d.rotaLabel||{};S.rotadata=d.rotadata||{};S.sessions=d.sessions||{};S.inotices=d.inotices||{};S.presentN=d.presentN||{};S.board=d.board||{GS:{},SSS:{}};S.peerLeave=d.peerLeave||[];S.leaveFlags=d.leaveFlags||{};S.sheetIssues=d.sheetIssues||[];S.config=d.config||null;CFG=mergeCfg(S.config);S.holidays=d.holidays||[];S.holRules=d.holRules||[];S.log=d.log||[];
+  S.eshift=d.eshift||{};S.idnos=d.idnos||{};S.firmstaff=d.firmstaff||{};S.notices=d.notices||{};S.absences=d.absences||{};S.profreq=d.profreq||{};S.logbooks=d.logbooks||{};S.attendance=d.attendance||{};S.rotaplan=d.rotaplan||{};S.rotaver=d.rotaver||{};S.rotaLabel=d.rotaLabel||{};S.rotadata=d.rotadata||{};S.sessions=d.sessions||{};S.inotices=d.inotices||{};S.presentN=d.presentN||{};S.board=d.board||{GS:{},SSS:{}};S.peerLeave=d.peerLeave||[];S.leaveFlags=d.leaveFlags||{};S.sheetIssues=d.sheetIssues||[];S.config=d.config||null;CFG=mergeCfg(S.config);S.holidays=d.holidays||[];S.holRules=d.holRules||[];S.log=d.log||[];
   Object.keys(PLDIRTY).forEach(k=>{S.rotaplan[k]=PLDIRTY[k];});
   ME=Object.assign({},j.me);VER=j.v;SERVER_VER=j.ver||'';LOADED=true;LOADERR='';if(typeof wcOverlay==='function')wcOverlay();if(typeof holOverlay==='function')holOverlay();
   if(!PREVIEW&&ME&&ME.role==='training'&&!UI._pvTried){UI._pvTried=1;try{const q=JSON.parse(localStorage.getItem('smc_pv_'+(ME.staffId||ME.name||'t'))||'null');if(q)PREVIEW=q;}catch(e){}}
@@ -3347,9 +3347,9 @@ function parseRoute(){
   if(!r)return dflt;
   const base=r.split('-')[0];
   const ok={
-    training:['overview','myrot','rotations','oncall','requests','surgery','medalloc','checklists','education','planner','interns','coordinators','activity','setup','intern','person'],
+    training:['overview','myrot','rotations','oncall','requests','surgery','medalloc','checklists','education','attendance','interns','coordinators','activity','setup','intern','person'],
     coordinator:['overview','rotations','oncall','requests','surgery','medalloc','checklists','education','planner','intern'],
-    intern:['myyear','oncall','requests','checklists','education']
+    intern:['myyear','oncall','requests','checklists','attendance','education']
   }[e.role]||[];
   if(!ok.includes(base))return dflt;
   if(typeof featRouteOff==='function'&&featRouteOff(base))return dflt;
@@ -3992,6 +3992,13 @@ document.addEventListener('change',ev=>{const t=ev.target;if(!t||!t.dataset||t.d
 /* ===================== version 4.7 additions ===================== */
 /* ---------- change log (Training, Setup page) ---------- */
 const CHANGELOG=[
+ {v:'4.28',t:'Attendance papers, safer imports, INH rules, demo mode',items:[
+  'Attendance papers: each intern uploads one PDF per calendar month they are allocated to us. The month opens the day after it ends and closes 14 days later; Training only sees the files and can reopen a month. Off until Training turns it on in Setup \u2192 Data.',
+  'Importing a sheet again no longer loses firms, subspecialties, splits, notes, leaves or on-call. The preview shows what is kept, changed and held back, and \u201cUndo the last import\u201d is in Setup \u2192 Data. Re-importing also sets Ortho-first or S.S-first exactly as the sheet says.',
+  'INH imports follow the agreed rules: General medicine, half General surgery and half Surgical subspecialty, half Psychiatry and half LHC. The sheet\u2019s own wording is kept as a note.',
+  'The first half of every month is now the 1st to the 15th. The AMH and INH clean-up panels are gone; re-import fixes those interns.',
+  'The Rotations page no longer shows \u201cAMH rotation\u201d or \u201cINH rotation\u201d. The rota planner is for coordinators only.',
+  'Demo mode (Setup \u2192 Data, Training only): a full year of made-up data for every department, in this browser only. Nothing is written to the Sheet.']},
  {v:'4.27',t:'AMH and INH: Ophthalmology week, subspecialty names, one clean-up',items:[
   'An AMH intern\u2019s surgical subspecialty month is split on its own: the subspecialty from day 1 to 22, then Ophthalmology from the 23rd to the end of the month. This happens when a sheet is imported and in the clean-up below.',
   'The subspecialty is matched to the app\u2019s own list, so \u201cPaeds Surgery\u201d becomes Pediatric surgery and the intern is allocated under it, not under Other. The split window opens with the right unit selected.',
@@ -7887,11 +7894,11 @@ ACT['hol-restore']=()=>{
 /* ===== v4.18 compact sidebar, merged pages ===== */
 const NAV_ORDER={overview:1,rotations:2,surgery:3,oncall:4,interns:5,requests:6,checklists:7,education:8,setup:9};
 const PAGE_TABS={
-  rotations:[['rotations','Rotations'],['planner','Rota planner']],planner:[['rotations','Rotations'],['planner','Rota planner']],
+  rotations:[['rotations','Rotations']],
   interns:[['interns','Interns'],['coordinators','Coordinators']],coordinators:[['interns','Interns'],['coordinators','Coordinators']]};
 function pageTabsHtml(){
   if(!E()||E().role!=='training'||ME.role!=='training')return'';
-  const r=String(UI.route||'').split('-')[0],t=PAGE_TABS[r];if(!t||(r==='planner'&&typeof featRouteOff==='function'&&featRouteOff('planner')))return'';
+  const r=String(UI.route||'').split('-')[0],t=PAGE_TABS[r];if(!t||t.length<2||(r==='planner'&&typeof featRouteOff==='function'&&featRouteOff('planner')))return'';
   return'<div class="pgtabs" role="tablist">'+t.map(x=>'<a href="#'+x[0]+'" role="tab" class="'+(x[0]===r?'on':'')+'">'+x[1]+'</a>').join('')+'</div>';
 }
 function navItemsT(){
@@ -8004,7 +8011,7 @@ function paintPartPE(){
     const e=PE.plan[i];if(!e)return;
     const cur=visPreset(i),first=!PE.plan[i-1]||PE.plan[i-1].ym!==e.ym;
     const sel=tr.querySelector('select[data-pe-dept]');
-    if(sel&&sel.options[0])sel.options[0].textContent=a+' rotation';
+    if(sel&&sel.options[0])sel.options[0].textContent='None';
     if(first&&sel){
       const prevIsHalf=false;
       const p=document.createElement('select');p.setAttribute('data-vp',i);p.setAttribute('aria-label','Preset for '+fmtYm(e.ym));p.style.marginTop='4px';
@@ -8071,7 +8078,7 @@ function shPart(it,p,main){
   return t;
 }
 function shCell(it,e,m){
-  if(!e){const a=affilOf(it);return(a==='AMH'||a==='INH')?{t:a+' rotation',bg:'',mute:true}:{t:'',bg:''};}
+  if(!e){const a=affilOf(it);return{t:'',bg:''};}
   const parts=entryParts(e),cols=parts.map(p=>SH_COL[p.dept]||'#eee');
   const bg=cols.length>1?'linear-gradient(90deg,'+cols[0]+' 50%,'+cols[1]+' 50%)':cols[0];
   return{t:parts.map((p,i)=>shPart(it,p,i===0)).join(' + ')+(e.repeat?'*':''),bg};
@@ -8718,7 +8725,7 @@ function x2Interns(){
       const cells=[{v:'',s:X2.txt},{v:it.name,s:{al:'left',b:true}},{v:idn[it.id]||'',s:X2.ctr},{v:it.phone||'',s:X2.ctr},{v:it.email||'',s:X2.txt},{v:i+1,s:X2.ctr},{v:affilOf(it)||'',s:X2.ctr}];
       months.forEach(m=>{
         const e=entryAt(it,m);
-        if(!e){const a=affilOf(it);cells.push((a==='AMH'||a==='INH')?{v:a+' rotation',s:X2.mute}:{v:'',s:X2.ctr});return;}
+        if(!e){const a=affilOf(it);cells.push({v:'',s:X2.ctr});return;}
         const parts=entryParts(e);
         cells.push({v:parts.map((p,j)=>shPart(it,p,j===0)).join(' + ')+(e.repeat?'*':''),s:{bg:SH_COL[parts[0].dept]||'#EEEEEE',al:'center',wrap:true,b:m===cur}});
       });
@@ -9518,25 +9525,6 @@ let VIS_YM='';              /* the month being read, so a leave marker gets its 
    a subspecialty or a firm was lost. Keep them. */
 const VIS_KEEP=['sub','vsub','spec','note','repeat','from','to','split','fa','fb','more','orthFirst'];
 
-/* ---------- a one-time clean-up for months imported before this version ---------- */
-function visStale(){
-  return Object.values(S.interns).filter(i=>{
-    const a=affilOf(i);if(a!=='AMH'&&a!=='INH')return false;
-    return (i.plan||[]).some(e=>e.dept==='OTHER');
-  });
-}
-async function visCleanup(){
-  const list=visStale();if(!list.length)return toast('Nothing to clean up.');
-  const n=list.reduce((s,i)=>s+i.plan.filter(e=>e.dept==='OTHER').length,0);
-  if(!await askConfirm('Clean up '+plural(n,'month')+'?','These months on '+plural(list.length,'AMH or INH intern')+' could not be read when they were imported, so they are sitting in our allocation as “Other rotation”. Clearing them puts those months back to “'+affilOf(list[0])+' rotation”, with no slot held with us. Their other months are not touched.','Clean up'))return;
-  for(const it of list){
-    await mut('interns',it.id,b=>{b.plan=(b.plan||[]).filter(e=>e.dept!=='OTHER');if(b.plan.length)b.startYm=b.plan[0].ym;return b;});
-  }
-  logEv('Cleared '+n+' unreadable months on '+list.length+' visiting interns');
-  scheduleRender();toast('Cleaned up '+plural(n,'month')+'.');
-}
-Object.assign(ACT,{'vis-cleanup':visCleanup});
-
 /* ===== v4.25b: sheet import — keep the month detail, rotations-only re-import,
    leave written in the sheet, and the clean-up for months imported earlier ===== */
 
@@ -9660,21 +9648,6 @@ async function visSaveLeave(done){
       (vis?'<p class="hint" style="margin:4px 0 0"><b>'+plural(vis,'AMH or INH intern')+'</b>: only the months marked SMC are taken. Their own hospital’s months are left empty, so they hold no slot with us.</p>':'')+
       (B.visLeave&&B.visLeave.length?'<p class="hint" style="margin:4px 0 0"><b>'+plural(B.visLeave.length,'leave marked in the sheet')+'</b> will be added as approved leave.</p>':'');
     anchor.parentElement.insertBefore(d,anchor);
-  };
-})();
-
-/* ---------- Setup → Data: clean up months imported before this version ---------- */
-(function(){
-  const _ss=setSecHtml;
-  setSecHtml=function(k){
-    let h=_ss(k);
-    if(k==='data'&&isTr()){
-      const n=visStale().length;
-      h+='<section class="panel" style="margin-top:14px"><h2>Months that could not be read</h2>'+
-        (n?'<p class="hint" style="margin-top:0"><b>'+plural(n,'AMH or INH intern')+'</b> has months that were imported before the app could read the visiting hospitals’ wording. They are sitting in our allocation as “Other rotation”. Clearing them puts those months back to the visiting hospital, so no slot is held with us. The best fix is to upload the sheet again with “Update the months only” ticked; use this if the intern is not in the sheet.</p><button class="btn" data-act="vis-cleanup">Clean up these months</button>'
-           :'<p class="hint" style="margin-top:0">Nothing to clean up. Every AMH and INH intern’s months were read properly.</p>')+'</section>';
-    }
-    return h;
   };
 })();
 
@@ -10141,69 +10114,6 @@ function visFixEntry(e,aff){
   };
 })();
 
-/* ---------- what the clean-up would change ---------- */
-function visFixList(){
-  const out=[];
-  Object.values(S.interns).forEach(it=>{
-    const aff=affilOf(it);if(aff!=='AMH'&&aff!=='INH')return;
-    (it.plan||[]).forEach(e=>{
-      if(e.dept==='OTHER'){out.push({it,ym:e.ym,kind:'clear',what:'Could not be read when imported. It goes back to “'+aff+' rotation” and holds no slot with us.'});return;}
-      const r=visFixEntry(e,aff);
-      if(r.notes.length)out.push({it,ym:e.ym,kind:'fix',what:r.notes.join(' · ')});
-    });
-    const sg=S.surgery&&S.surgery[it.id];
-    if(sg&&sg.spec){const c=visCanon(sg.spec);if(c!==sg.spec)out.push({it,ym:'',kind:'spec',spec:c,what:'Subspecialty “'+sg.spec+'” is now '+c});}
-  });
-  return out.sort((a,b)=>a.it.name.localeCompare(b.it.name)||String(a.ym).localeCompare(String(b.ym)));
-}
-function visFixOpen(){
-  const list=visFixList();
-  if(!list.length)return toast('Nothing to fix. Every AMH and INH intern is already in order.');
-  const people=new Set(list.map(x=>x.it.id)).size,split=list.filter(x=>x.kind==='fix'&&/Ophthalmology|Ophthal/.test(x.what)&&/then/.test(x.what)).length,clear=list.filter(x=>x.kind==='clear').length;
-  const show=list.slice(0,80);
-  openModal('<h2>Fix AMH and INH interns</h2>'+
-    '<p class="hint" style="margin-top:0">Nothing has changed yet. '+plural(list.length,'change')+' on '+plural(people,'intern')+(split?' · '+plural(split,'month')+' split with the Ophthalmology week':'')+(clear?' · '+plural(clear,'unreadable month')+' cleared':'')+'. Only AMH and INH interns are touched, and only the months listed here.</p>'+
-    '<div style="max-height:340px;overflow:auto"><table class="tbl small"><thead><tr><th>Intern</th><th>Month</th><th>What changes</th></tr></thead><tbody>'+
-    show.map(x=>'<tr><td>'+esc(x.it.name)+'</td><td>'+(x.ym?esc(fmtYm(x.ym)):'—')+'</td><td>'+esc(x.what)+'</td></tr>').join('')+'</tbody></table></div>'+
-    (list.length>show.length?'<p class="hint">…and '+(list.length-show.length)+' more.</p>':'')+
-    '<div class="foot"><button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="vis-fix-go">Apply '+plural(list.length,'change')+'</button></div>',true);
-}
-async function visFixGo(){
-  const list=visFixList();closeModal();if(!list.length)return;
-  const ids=[...new Set(list.map(x=>x.it.id))];let ok=0;
-  for(const id of ids){
-    const it=S.interns[id];if(!it)continue;const aff=affilOf(it);
-    if(list.some(x=>x.it.id===id&&(x.kind==='fix'||x.kind==='clear'))){
-      await mut('interns',id,b=>{
-        const plan=(b.plan||[]).filter(e=>e.dept!=='OTHER').map(e=>visFixEntry(e,aff).e);
-        const nb=Object.assign({},b,{plan});if(plan.length)nb.startYm=plan[0].ym;return nb;
-      });
-    }
-    const sp=list.find(x=>x.it.id===id&&x.kind==='spec');
-    if(sp)await mut('surgery',id,b=>Object.assign({},b,{spec:sp.spec}));
-    ok++;
-  }
-  logEv('Fixed '+list.length+' things on '+ok+' AMH or INH interns');
-  scheduleRender();toast('Fixed '+plural(list.length,'change')+' on '+plural(ok,'intern')+'.');
-}
-Object.assign(ACT,{'vis-fix':visFixOpen,'vis-fix-go':visFixGo});
-
-/* ---------- Setup → Data: one panel for all of it ---------- */
-(function(){
-  const _ss=setSecHtml;
-  setSecHtml=function(k){
-    let h=_ss(k);
-    if(k==='data'&&isTr()){
-      const n=visFixList().length;
-      const panel='<section class="panel" style="margin-top:14px"><h2>Fix AMH and INH interns</h2>'+
-        (n?'<p class="hint" style="margin-top:0"><b>'+plural(n,'thing')+'</b> to fix on the visiting interns: subspecialties written in their own words, the Ophthalmology week at the end of an AMH surgical month, and months that could not be read. You see every change before anything is saved.</p><button class="btn" data-act="vis-fix">Review the changes</button>'
-          :'<p class="hint" style="margin-top:0">Nothing to fix. Every AMH and INH intern is in order.</p>')+'</section>';
-      h=h.replace(/<section class="panel" style="margin-top:14px"><h2>Months that could not be read<\/h2>[\s\S]*?<\/section>/,panel);
-    }
-    return h;
-  };
-})();
-
 /* ---------- the split window keeps the Ophthalmology week ---------- */
 /* The window lists the subspecialty and firm placements only. The fixed week
    (Ophthalmology, ENT…) is not in its list, so saving used to drop it and the
@@ -10226,6 +10136,540 @@ Object.assign(ACT,{'vis-fix':visFixOpen,'vis-fix-go':visFixGo});
     return _ac.call(this,l,ym);
   };
 })();
+
+/* ===== v4.28a: INH sheets =====
+   The INH sheet carries no hospital marker in its cells and lists only the
+   months spent with us. A row tagged INH is read with these rules:
+     G Med …              Medicine, the sheet's wording kept as a note
+     G. Surg …            half General surgery, half Surgical subspecialty
+                          (set the firm and the subspecialty with the split window)
+     psy / HC …           half Psychiatry and half LHC, in the order the cell gives
+     anything else        read as usual (Ped, Gyne …)
+   Colours in the sheet are ignored. */
+
+let VIS_PLAIN=false;                 /* while true, visCell leaves the text alone */
+(function(){
+  const _vc=visCell;
+  visCell=function(raw){return VIS_PLAIN?null:_vc(raw);};
+})();
+
+/* ---------- one INH cell ---------- */
+function inhCell(raw){
+  const lines=String(raw==null?'':raw).replace(/ /g,' ').split(/\r?\n/).map(s=>s.replace(/\s+/g,' ').trim()).filter(Boolean);
+  const t=lines.join(' ');if(!t)return null;
+  const h=VIS_YM?halfDay(VIS_YM):15,full=lines.join(' / ');
+  const med=/^(g\.?\s*med\b|gen\w*\s*med\w*|medicine\b|med\b)/i.exec(t),sur=/^(g\.?\s*surg\b|general\s*surg\w*|surg\w*\b)/i.exec(t);
+  /* the sheet's wording is kept as a note whenever it says more than the name of the rotation */
+  if(med)return{text:'Med',note:t.slice(med[0].length).replace(/^[\s\/.]+/,'')?full:''};
+  if(sur)return{text:'G. Surg from 1 - '+h+' + Surg SMC from '+(h+1)+' - end',note:t.slice(sur[0].length).replace(/^[\s\/.]+/,'')?full:''};
+  const psy=/\bpsy\w*/i.exec(t),hc=/\bl?hc\b|health\s*cent(?:er|re)/i.exec(t);
+  if(psy&&hc){
+    const c=visHC(t),hcT='Elective (Family medicine'+(c?': '+c:'')+')',psT='Elective (Psychiatry)';
+    const first=psy.index<hc.index?psT:hcT,second=psy.index<hc.index?hcT:psT;
+    return{text:first+' from 1 - '+h+' + '+second+' from '+(h+1)+' - end',note:''};
+  }
+  return null;
+}
+
+/* ---------- the parser hook: a cell marked for INH ---------- */
+(function(){
+  const _pmc=parseMonthCell;
+  parseMonthCell=function(raw){
+    const m=/^INH>>([\s\S]*)$/.exec(String(raw==null?'':raw));
+    if(!m)return _pmc(raw);
+    const r=inhCell(m[1]);
+    if(!r)return _pmc(m[1]);
+    VIS_PLAIN=true;let p;try{p=_pmc(r.text);}finally{VIS_PLAIN=false;}
+    if(p&&r.note)p.note=r.note;
+    return p;
+  };
+})();
+
+/* ---------- headers that are real dates, and the rows that belong to INH ---------- */
+const MON_LONG=['January','February','March','April','May','June','July','August','September','October','November','December'];
+function inhHeader(h){
+  const s=String(h==null?'':h).trim();
+  let m=/^(20\d\d)-(\d\d)-\d\d/.exec(s);if(m&&+m[2]>=1&&+m[2]<=12)return MON_LONG[+m[2]-1]+' '+m[1];
+  if(/^\d{5}(\.\d+)?$/.test(s)&&+s>40000&&+s<60000){const d=new Date(Math.round((+s-25569)*864e5));return MON_LONG[d.getUTCMonth()]+' '+d.getUTCFullYear();}
+  return s;
+}
+(function(){
+  const _ab=analyzeBatch;
+  analyzeBatch=function(rows){
+    let work=rows;
+    /* a header row whose cells are dates */
+    work=rows.map(r=>r.slice());
+    work.forEach((r,i)=>{if(i<30&&r.filter(c=>inhHeader(c)!==String(c==null?'':c).trim()).length>=3)work[i]=r.map(c=>inhHeader(c));});
+    const fh=findHeader(work);
+    if(fh){
+      const {hi,H,col}=fh,mc=[];
+      H.forEach((h,i)=>{if(/^[A-Za-z]/.test(h)&&MONS3.indexOf(h.slice(0,3).toLowerCase())>=0&&i>col.name)mc.push(i);});
+      for(let r=hi+1;r<work.length;r++){
+        const row=work[r],raw=String(row[col.name]==null?'':row[col.name]);if(!raw.trim())continue;
+        const tag=(col.tag>=0&&AFFIL.includes(String(row[col.tag]||'').trim().toUpperCase()))?String(row[col.tag]).trim().toUpperCase():affilFromName(raw);
+        if(tag!=='INH')continue;
+        work[r]=row.map((c,i)=>(mc.includes(i)&&String(c==null?'':c).trim())?'INH>>'+c:c);
+      }
+    }
+    return _ab.call(this,work);
+  };
+})();
+
+/* ---------- the allocation sheet says what the intern is assigned to ---------- */
+function saPartLabel(it,p){
+  if(p.dept==='GS')return 'General surgery'+(p.fa?' (firm '+p.fa+')':'');
+  if(p.dept==='SSS'){const u=p.vsub||(S.surgery[it.id]||{}).spec||'';return/^ortho/i.test(u)?'Orthopedics':(saUnitShort(u)||'Subspecialty not chosen');}
+  if(p.dept==='ELE')return isLHC(p)?lhcText(p):isPsy(p)?'Psychiatry':(p.sub||'Elective');
+  return BLOCK_NAME[p.dept]||p.dept;
+}
+(function(){
+  const _sn=saNote;
+  saNote=function(it,ym,h){
+    const n=_sn.apply(this,arguments).split(', ').filter(Boolean),e=entryAt(it,ym);
+    if(e){
+      const parts=entryParts(e);
+      if(parts.length>1){
+        const here=partAt(e,h.a),dm=dim(ym);
+        parts.filter(p=>p!==here&&!(((p.from||1)<=h.b)&&((p.to||dm)>=h.a))).forEach(p=>{
+          const f=p.from||1,t=p.to||dm;
+          n.push((f>h.b?'then '+saPartLabel(it,p)+' from '+f:saPartLabel(it,p)+' until '+t));
+        });
+      }
+      if(e.note&&(e.dept==='GS'||e.dept==='SSS'||e.dept==='MED'))n.push(e.note);
+    }
+    return n.join(', ');
+  };
+  saNoteFor=function(list){
+    const L=list.filter(x=>x.val).sort((a,b)=>a.from-b.from);
+    return L.length>1?L.map((x,i)=>alValShort(x.val)+(i<L.length-1?' until '+x.to:'')).join(', then '):'';
+  };
+})();
+
+/* ===== v4.28b: an import never loses what you set in the app =====
+   - A re-import keeps the firm, subspecialty, split days and notes you set,
+     wherever the sheet does not state them. The sheet decides the rotation and
+     anything it actually writes.
+   - A month you worked on that the sheet shows nothing for is kept, and listed.
+   - Before it saves, the import screen says how many months keep your choices,
+     how many change, how many are held back, and whose on-call days no longer match.
+   - Undo the last import, from the message that follows it or from Setup → Data.
+   - On-call rotas, extra shifts and limit raises are never written by an import. */
+
+const IMP_DETAIL=['fa','fb','vsub','spec','sub','note','orthFirst','repeat','g'];
+const IMP_STRUCT=['from','to','more','split'];
+const impKey=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.keys(x).sort().reduce((a,y)=>(a[y]=x[y],a),{}):x);
+const impHas=v=>v!==undefined&&v!==''&&v!==false&&v!==null;
+
+/* one month: the sheet's entry n, the app's own entry o (same rotation) */
+function impMergeEntry(n,o){
+  const m=clone(n);let kept=false;
+  IMP_DETAIL.forEach(k=>{if(!impHas(m[k])&&impHas(o[k])){m[k]=clone(o[k]);kept=true;}});
+  /* the days of a split are yours: if the app already has them, they stay */
+  if(IMP_STRUCT.some(k=>impHas(o[k]))){
+    IMP_STRUCT.forEach(k=>{delete m[k];});
+    IMP_STRUCT.forEach(k=>{if(impHas(o[k]))m[k]=clone(o[k]);});
+    /* a detail the sheet states for a part the app left empty is filled in */
+    if(m.more&&n.more&&m.more.length===n.more.length){
+      m.more.forEach((p,i)=>{const q=n.more[i];if(q&&q.dept===p.dept)['sub','vsub','fa','fb'].forEach(k=>{if(!impHas(p[k])&&impHas(q[k]))p[k]=q[k];});});
+    }
+    kept=true;
+  }
+  return{e:m,kept};
+}
+const impWorked=e=>e&&e.dept!=='OTHER'&&(IMP_DETAIL.concat(IMP_STRUCT)).some(k=>impHas(e[k]));
+
+/* the whole plan */
+function impMerge(oldPlan,newPlan){
+  const om={},seen=new Set(),out=[],st={kept:0,changed:0,same:0,held:[]};
+  (oldPlan||[]).forEach(e=>{om[e.ym]=e;});
+  (newPlan||[]).forEach(n=>{
+    seen.add(n.ym);const o=om[n.ym];
+    if(o&&o.dept===n.dept){
+      const r=impMergeEntry(n,o);out.push(r.e);
+      if(impKey(r.e)===impKey(o))st.same++;else if(r.kept)st.kept++;else st.changed++;
+    }else{out.push(clone(n));st.changed++;}
+  });
+  (oldPlan||[]).forEach(o=>{if(!seen.has(o.ym)&&impWorked(o)){out.push(clone(o));st.held.push(o.ym);}});
+  out.sort((a,b)=>String(a.ym).localeCompare(String(b.ym)));
+  return{plan:out,st};
+}
+
+/* ---------- who the import would change, with on-call days that no longer match ---------- */
+function impRows(B){
+  const rows=[];
+  (B.own||[]).concat(B.ext||[]).forEach(x=>{
+    const old=x.updateId?S.interns[x.updateId]:null;if(!old)return;
+    rows.push({x,old,m:impMerge(old.plan,x.plan)});
+  });
+  return rows;
+}
+function impOncallMismatch(rows){
+  const out=[];
+  const docs=Object.values(S.oncall||{});
+  rows.forEach(r=>{
+    const it=Object.assign({},r.old,{plan:r.m.plan});let n=0;
+    docs.forEach(d=>{
+      if(!d||!d.days||!d.ym)return;
+      Object.keys(d.days).forEach(k=>{
+        const ids=(d.days[k]&&d.days[k].ids)||[];if(!ids.includes(r.old.id))return;
+        const date=d.ym+'-'+k.replace(/^d/,'');
+        let u=null;try{u=rotaOf(placementAt(it,date,S.surgery[it.id]));}catch(e){}
+        if(u!==d.unit)n++;
+      });
+    });
+    if(n)out.push({name:r.old.name,n});
+  });
+  return out;
+}
+
+/* ---------- the import screen tells you before it saves ---------- */
+(function(){
+  const _pu=paintUpload;
+  paintUpload=function(){
+    _pu.apply(this,arguments);
+    const B=UP&&UP.batch;if(!B||$('up-keepinfo'))return;
+    const rows=impRows(B);if(!rows.length)return;
+    const t=rows.reduce((a,r)=>({kept:a.kept+r.m.st.kept,changed:a.changed+r.m.st.changed,same:a.same+r.m.st.same,held:a.held.concat(r.m.st.held.map(y=>r.old.name+' · '+fmtYm(y)))}),{kept:0,changed:0,same:0,held:[]});
+    const mm=impOncallMismatch(rows);
+    const anchor=document.querySelector('label[for="up-file"]')||$('up-file');if(!anchor)return;
+    const d=document.createElement('div');d.id='up-keepinfo';d.className='note info small';d.style.margin='8px 0';
+    d.innerHTML='<b>Nothing you set in the app is lost.</b> On '+plural(rows.length,'intern')+' already on the board: '+plural(t.kept,'month')+(t.kept===1?' keeps':' keep')+' your firm, subspecialty, split or note; '+plural(t.changed,'month')+' change because the sheet says something different; '+plural(t.same,'month')+' stay exactly as they are.'+
+      (t.held.length?'<br><b>'+plural(t.held.length,'month')+' held back</b> (you set things there and the sheet shows nothing): '+esc(t.held.slice(0,6).join(', '))+(t.held.length>6?' and '+(t.held.length-6)+' more':'')+'.':'')+
+      (mm.length?'<br><b>On-call days that no longer match the new rotation</b> (kept, not removed): '+esc(mm.slice(0,6).map(x=>x.name+' ('+x.n+')').join(', '))+(mm.length>6?' and '+(mm.length-6)+' more':'')+'.':'')+
+      '<br>On-call rotas are never changed by an import. You can undo the whole import afterwards.';
+    anchor.parentElement.insertBefore(d,anchor);
+  };
+})();
+
+/* ---------- leave found in the sheet: now returns the ids it added ---------- */
+async function visSaveLeave(done){
+  const rows=[];
+  done.forEach(d=>{
+    (d.lv||[]).forEach(x=>{
+      const n=dim(x.ym),from=x.ym+'-'+pad(Math.max(1,Math.min(n,x.from))),to=x.ym+'-'+pad(Math.max(1,Math.min(n,x.to||x.from)));
+      if(Object.values(S.requests).some(r=>r.type==='leave'&&r.internId===d.id&&r.from===from&&r.to===to))return;
+      if(rows.some(r=>r[1].internId===d.id&&r[1].from===from&&r[1].to===to))return;
+      rows.push([uid('r'),{type:'leave',kind:'annual',internId:d.id,from,to,status:'approved',reason:'From the rotation sheet',createdAt:Date.now(),steps:[{role:'training',by:(ME&&ME.name)||'',action:'approved',at:Date.now(),note:'Imported with the sheet'}]}]);
+    });
+  });
+  if(!rows.length)return[];
+  await putMany('requests',rows);
+  return rows.map(r=>r[0]);
+}
+
+/* ---------- the import itself ---------- */
+const IMP_KEY='smc_last_import';
+const impSaved=()=>{try{return JSON.parse(localStorage.getItem(IMP_KEY)||'null');}catch(e){return null;}};
+function impStore(u){try{localStorage.setItem(IMP_KEY,JSON.stringify(u));}catch(e){}UI.impUndo=u;}
+
+runBatchUpload=async function(){
+  const B=UP.batch,upd=!$('up-update')||$('up-update').checked,rot=!!($('up-rotonly')&&$('up-rotonly').checked);
+  closeModal();
+  if(B.ym0!==CFG.intakeYm)await saveConfig(Object.assign({},S.config||{},{intakeYm:B.ym0}));
+  const items=[],surg=[],done=[],undo={at:Date.now(),by:(ME&&ME.name)||'',items:[],surg:[],leaves:[]};
+  let added=0,updated=0,rotOnly=0,skipped=0,keptM=0,t=Date.now();
+  const add=(x,base)=>{
+    const old=x.updateId&&upd?S.interns[x.updateId]:null;
+    if(x.updateId&&!upd)return;
+    if(rot&&!old){skipped++;return;}
+    const id=old?old.id:uid('i');
+    let plan=x.plan,startYm=x.startYm;
+    if(old){const m=impMerge(old.plan,x.plan);plan=m.plan;keptM+=m.st.kept+m.st.held.length;if(plan.length)startYm=plan[0].ym;}
+    let doc;
+    if(old&&rot){doc=Object.assign(strip(clone(old)),{startYm,plan});rotOnly++;}
+    else{
+      const fresh=Object.assign({name:x.name,phone:x.phone,email:x.email,affil:x.affil,startYm,plan,accessCode:old?old.accessCode:genCode(),createdAt:old?old.createdAt:t++,_idno:x.idno||''},base);
+      doc=old?Object.assign(strip(clone(old)),fresh):fresh;      /* anything else on the intern stays */
+      if(old)updated++;else added++;
+    }
+    undo.items.push({id,old:old?strip(clone(old)):null});
+    items.push([id,doc]);done.push({id,lv:x.lv||[]});
+    {
+      const sg=S.surgery[id],hasSS=(x.plan||[]).some(e=>e.dept==='SSS');
+      /* the sheet's order wins both ways: Ortho first, or Subspecialty first */
+      if(x.orth||(hasSS&&sg&&!!sg.orthFirst)){
+        undo.surg.push({id,old:sg?strip(clone(sg)):null});
+        surg.push([id,{spec:old&&sg?sg.spec||null:null,orthFirst:!!x.orth}]);
+      }
+    }
+  };
+  B.own.forEach(x=>add(x,{group:x.group,ver:x.ver}));
+  B.ext.forEach(x=>add(x,{}));
+  await putMany('interns',items);
+  Object.values(S.interns).forEach(i=>{delete i._idno;});
+  if(surg.length)await putMany('surgery',surg);
+  const lv=await visSaveLeave(done);undo.leaves=lv;
+  impStore(undo);
+  logEv('Imported the batch sheet: '+added+' new, '+(updated+rotOnly)+' updated'+(rot?' (months only)':'')+(lv.length?', '+lv.length+' leave records':''));
+  openModal('<h2>Import finished</h2><p>'+plural(added,'new intern')+' · '+plural(updated+rotOnly,'intern')+' updated'+(rot?' (months only)':'')+(lv.length?' · '+plural(lv.length,'leave record')+' added':'')+(skipped?' · '+skipped+' not already on the board were skipped':'')+'.</p>'+
+    '<p class="hint">'+(keptM?plural(keptM,'month')+' kept what you had set in the app. ':'')+'On-call rotas were not touched.</p>'+
+    '<div class="foot"><button class="btn" data-act="imp-undo">Undo this import</button><button class="btn pri" data-act="close">Done</button></div>',true);
+};
+
+async function impUndo(){
+  const u=UI.impUndo||impSaved();if(!u)return toast('There is no import to undo.');
+  closeModal();
+  if(!await askConfirm('Undo the last import?','This puts back '+plural(u.items.length,'intern')+' as they were before the import'+(u.items.some(i=>!i.old)?', removes the new ones it added':'')+(u.leaves&&u.leaves.length?' and removes the '+plural(u.leaves.length,'leave record')+' it added':'')+'. On-call rotas were never changed by it.','Undo import'))return;
+  const back=u.items.filter(i=>i.old).map(i=>[i.id,i.old]);
+  if(back.length)await putMany('interns',back);
+  for(const i of u.items.filter(i=>!i.old))await del('interns',i.id);
+  const sb=(u.surg||[]).filter(i=>i.old).map(i=>[i.id,i.old]);if(sb.length)await putMany('surgery',sb);
+  for(const i of (u.surg||[]).filter(i=>!i.old))await del('surgery',i.id);
+  for(const id of (u.leaves||[]))await del('requests',id);
+  try{localStorage.removeItem(IMP_KEY);}catch(e){}UI.impUndo=null;
+  logEv('Undid the last import ('+u.items.length+' interns)');
+  scheduleRender();toast('The import was undone.');
+}
+Object.assign(ACT,{'imp-undo':impUndo});
+
+/* ---------- Setup → Data: the undo ---------- */
+(function(){
+  const _ss=setSecHtml;
+  setSecHtml=function(k){
+    let h=_ss(k);
+    if(k==='data'&&isTr()){
+      const u=UI.impUndo||impSaved();
+      if(u)h+='<section class="panel" style="margin-top:14px"><h2>Undo the last import</h2><p class="hint" style="margin-top:0">The last sheet import was on '+esc(new Date(u.at).toLocaleString())+(u.by?' by '+esc(u.by):'')+' and touched '+plural(u.items.length,'intern')+'. Undoing puts them back as they were. On-call rotas were not changed by it.</p><button class="btn" data-act="imp-undo">Undo the last import</button></section>';
+    }
+    return h;
+  };
+})();
+
+/* ===== v4.28c: attendance papers =====
+   Each intern uploads one PDF per calendar month in which they have an allocation
+   with us. A month opens the day after it ends and closes 14 days later. Training
+   only sees the files and can reopen a month for another 14 days. No scoring.
+   The feature is off until Training turns it on in Setup → Data. */
+
+/* ---------- the switch: off unless switched on ---------- */
+FEATS.push({k:'attendance',name:'Attendance papers',sub:'Interns upload a PDF for each calendar month.',routes:['attendance'],acts:['att-up','att-view','att-cell','att-reopen','att-switch'],sel:[]});
+featMode=function(k){const v=(CFG.features||{})[k];return v==='off'||v==='training'||v==='all'?v:(k==='attendance'?'off':'all');};
+
+/* ---------- months, windows and states (same rules as the server) ---------- */
+const attMonths=it=>[...new Set((it.plan||[]).filter(e=>e.dept!=='FROZEN'&&e.dept!=='OTHER').map(e=>e.ym))].sort();
+const attDoc=(id,ym)=>(S.attendance||{})['att_'+id+'_'+ym];
+function attWin(ym,doc){const end=ym+'-'+pad(dim(ym));return{open:addDays(end,1),close:addDays(end,14),reopen:(doc&&doc.reopenUntil)||''};}
+function attState(ym,doc){
+  const t=todayStr(),w=attWin(ym,doc);
+  if(t<w.open)return'future';
+  if(t<=w.close||(w.reopen&&t<=w.reopen))return'open';
+  return'closed';
+}
+const attUntil=(ym,doc)=>{const w=attWin(ym,doc);return w.reopen&&w.reopen>w.close?w.reopen:w.close;};
+const attFmt=d=>{const x=new Date(d+'T00:00:00Z');return x.getUTCDate()+' '+MON_LONG[x.getUTCMonth()].slice(0,3)+' '+x.getUTCFullYear();};
+const attDays=(a,b)=>Math.round((new Date(b+'T00:00:00Z')-new Date(a+'T00:00:00Z'))/864e5);
+/* months this intern still has to send, newest last */
+function attMissing(it){
+  return attMonths(it).filter(ym=>{const d=attDoc(it.id,ym);return !(d&&d.fileId)&&attState(ym,d)==='open';});
+}
+
+/* ---------- the reminder text, in stages, for one open month ---------- */
+function attRemind(it,ym){
+  const d=attDoc(it.id,ym),t=todayStr(),w=attWin(ym,d),until=attUntil(ym,d),left=attDays(t,until),since=attDays(w.open,t);
+  const mon=fmtYm(ym);
+  if(left<=2)return{lvl:'warn',t:'Last days: the attendance paper for '+mon+' closes on '+attFmt(until)+'.'};
+  if(since>=6&&since<=8)return{lvl:'info',t:'Reminder: your attendance paper for '+mon+' is still not uploaded. It closes on '+attFmt(until)+'.'};
+  if(since<=2)return{lvl:'info',t:'Attendance for '+mon+' is open. Upload your PDF by '+attFmt(until)+'.'};
+  return{lvl:'info',t:'Your attendance paper for '+mon+' is not uploaded yet. It closes on '+attFmt(until)+'.'};
+}
+function attBanner(it){
+  if(!featOn('attendance')||!it)return'';
+  const m=attMissing(it);if(!m.length)return'';
+  return m.map(ym=>{const r=attRemind(it,ym);return'<div class="note '+(r.lvl==='warn'?'warn':'info')+'" style="margin-bottom:8px">'+esc(r.t)+' <a href="#attendance">Upload now</a></div>';}).join('');
+}
+
+/* ---------- navigation and routes ---------- */
+(function(){
+  const _nb=navItemsBase;
+  navItemsBase=function(){
+    const a=_nb.apply(this,arguments),e=E();
+    if(e.role==='intern'&&featOn('attendance')){
+      const n=attMissing(S.interns[e.internId]||{plan:[]}).length;
+      const i=a.findIndex(x=>x.r==='checklists');
+      a.splice(i<0?a.length:i+1,0,{r:'attendance',t:'Attendance',g:'Tracking',badge:n||''});
+    }
+    return a;
+  };
+  const _rc=routeContent0;
+  routeContent0=function(){
+    const base=String(UI.route||'').split('-')[0];
+    if(base==='attendance')return isTr()?attTraining():attIntern();
+    return _rc.apply(this,arguments);
+  };
+  const _ih=typeof internHomeExtras==='function'?internHomeExtras:null;
+  if(_ih)internHomeExtras=function(h){return attBanner(S.interns[E().internId])+_ih.apply(this,arguments);};
+  /* Training: Logbooks and Attendance share a page with tabs */
+  PAGE_TABS.checklists=[['checklists','Logbooks'],['attendance','Attendance']];PAGE_TABS.attendance=PAGE_TABS.checklists;
+  const _pt=pageTabsHtml;
+  pageTabsHtml=function(){
+    const r=String(UI.route||'').split('-')[0];
+    if((r==='checklists'||r==='attendance')&&!featOn('attendance')){return'';}
+    return _pt.apply(this,arguments);
+  };
+  const _nt=navItemsT;
+  navItemsT=function(){
+    return _nt.apply(this,arguments).map(n=>n.r==='checklists'?Object.assign({},n,{alt:x=>x==='attendance'}):n);
+  };
+})();
+
+/* ---------- intern: my months ---------- */
+function attIntern(){
+  const e=E(),it=S.interns[e.internId];if(!it)return head('Attendance','');
+  const cur=ymOf(todayStr()),ms=attMonths(it).filter(ym=>ym<=cur).reverse();
+  const row=ym=>{
+    const d=attDoc(it.id,ym),st=attState(ym,d),w=attWin(ym,d),sub=d&&d.fileId;
+    let stat,act='';
+    if(sub){stat='<span class="tag ok">Submitted</span> <span class="small muted">'+esc(new Date(d.uploadedAt).toLocaleDateString())+' · '+esc(d.fileName||'')+'</span>';
+      act='<button class="btn sm" data-act="att-view" data-id="'+esc(d.id)+'">View</button>'+(st==='open'?' <button class="btn sm" data-act="att-up" data-ym="'+ym+'">Replace</button>':'');}
+    else if(st==='future'){stat='<span class="small muted">Opens on '+attFmt(w.open)+'</span>';}
+    else if(st==='open'){stat='<span class="tag warn">Open</span> <span class="small muted">until '+attFmt(attUntil(ym,d))+'</span>';act='<button class="btn pri sm" data-act="att-up" data-ym="'+ym+'">Upload PDF</button>';}
+    else{stat='<span class="tag bad">Not submitted</span> <span class="small muted">closed on '+attFmt(w.close)+'</span>';act='<span class="small muted">Ask the Training department to reopen it.</span>';}
+    return'<tr><td><b>'+esc(fmtYm(ym))+'</b></td><td>'+stat+'</td><td>'+act+'</td></tr>';
+  };
+  return head('Attendance','Upload one PDF of your attendance paper for each calendar month you are with us. A month opens when it ends and stays open for 14 days.')+attBanner(it)+
+    (ms.length?'<section class="panel"><div class="tblwrap"><table class="tbl"><thead><tr><th>Month</th><th>Status</th><th></th></tr></thead><tbody>'+ms.map(row).join('')+'</tbody></table></div></section>':emptyBox('No months yet','Your months with us will appear here.'));
+}
+
+/* ---------- Training: who has sent what ---------- */
+function attMatrixMonths(){
+  const cur=ymOf(todayStr());const all=[];for(let k=-11;k<=0;k++)all.push(ymAdd(cur,k));
+  const first=Object.values(S.interns).reduce((m,i)=>{const a=attMonths(i)[0];return a&&(!m||a<m)?a:m;},'');
+  return all.filter(y=>!first||y>=first);
+}
+function attTraining(){
+  const months=attMatrixMonths(),list=Object.values(S.interns).filter(i=>attMonths(i).length).sort((a,b)=>a.name.localeCompare(b.name));
+  const tally=months.map(ym=>{let s=0,o=0,n=0;list.forEach(it=>{if(!attMonths(it).includes(ym))return;const d=attDoc(it.id,ym),st=attState(ym,d);if(d&&d.fileId)s++;else if(st==='open')o++;else if(st==='closed')n++;});return{ym,s,o,n};});
+  const cell=(it,ym)=>{
+    if(!attMonths(it).includes(ym))return'<td class="ctr muted">–</td>';
+    const d=attDoc(it.id,ym),st=attState(ym,d);
+    let sym,cls;
+    if(d&&d.fileId){sym='✓';cls='ok';}else if(st==='future'){sym='·';cls='muted';}else if(st==='open'){sym='○';cls='warn';}else{sym='✗';cls='bad';}
+    return'<td class="ctr"><button class="btn sm '+cls+'" style="min-width:34px" data-act="att-cell" data-i="'+esc(it.id)+'" data-ym="'+ym+'" aria-label="'+esc(it.name+' '+fmtYm(ym))+'">'+sym+'</button></td>';
+  };
+  const head1='<tr><th>Intern</th>'+months.map(ym=>'<th class="ctr">'+esc(fmtYm(ym).replace(/ 20(\d\d)/,' ’$1'))+'</th>').join('')+'</tr>';
+  const tl='<tr><td class="small muted">Submitted</td>'+tally.map(x=>'<td class="ctr small">'+x.s+'</td>').join('')+'</tr><tr><td class="small muted">Waiting</td>'+tally.map(x=>'<td class="ctr small">'+x.o+'</td>').join('')+'</tr><tr><td class="small muted">Not submitted</td>'+tally.map(x=>'<td class="ctr small">'+x.n+'</td>').join('')+'</tr>';
+  return head('Attendance','What each intern has uploaded. ✓ submitted · ○ open, waiting · ✗ closed, not submitted · · month not finished. Press a cell to open the file or reopen the month.')+
+    (list.length?'<section class="panel"><div class="tblwrap"><table class="tbl"><thead>'+head1+'</thead><tbody>'+list.map(it=>'<tr><td>'+esc(it.name)+'</td>'+months.map(ym=>cell(it,ym)).join('')+'</tr>').join('')+'</tbody><tfoot>'+tl+'</tfoot></table></div></section>':emptyBox('No interns yet','Attendance papers appear here once interns have months with us.'));
+}
+
+/* ---------- actions ---------- */
+async function attOpenFile(id){
+  try{
+    const j=await call('attGet',{id});
+    const bytes=Uint8Array.from(atob(j.b64),c=>c.charCodeAt(0)),url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
+    const w=window.open(url,'_blank');if(!w){const a=document.createElement('a');a.href=url;a.download=j.name||'attendance.pdf';a.click();}
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+  }catch(err){toast(err.message);}
+}
+function attPick(ym){
+  const inp=document.createElement('input');inp.type='file';inp.accept='application/pdf,.pdf';
+  inp.onchange=async()=>{
+    const f=inp.files&&inp.files[0];if(!f)return;
+    if(!/\.pdf$/i.test(f.name)&&f.type!=='application/pdf')return toast('Only PDF files can be uploaded.');
+    if(f.size>8*1024*1024)return toast('That file is larger than 8 MB.');
+    toast('Uploading…');
+    try{const b64=await fileToB64(f);await call('attUpload',{ym,name:f.name,b64});await loadAll();toast('Attendance for '+fmtYm(ym)+' uploaded.');}
+    catch(err){toast(err.message);}
+  };
+  inp.click();
+}
+function attCellModal(id,ym){
+  const it=S.interns[id];if(!it)return;
+  const d=attDoc(id,ym),st=attState(ym,d),w=attWin(ym,d),sub=d&&d.fileId;
+  let info;
+  if(sub)info='Submitted on '+esc(new Date(d.uploadedAt).toLocaleDateString())+' · '+esc(d.fileName||'');
+  else if(st==='future')info='The month has not finished. It opens on '+attFmt(w.open)+'.';
+  else if(st==='open')info='Open until '+attFmt(attUntil(ym,d))+'. Nothing uploaded yet.';
+  else info='Closed on '+attFmt(w.close)+'. Nothing was uploaded.';
+  if(w.reopen)info+=' Reopened until '+attFmt(w.reopen)+'.';
+  openModal('<h2>'+esc(it.name)+' · '+esc(fmtYm(ym))+'</h2><p>'+info+'</p><div class="foot"><button class="btn" data-act="close">Close</button>'+
+    (sub?'<button class="btn" data-act="att-view" data-id="'+esc(d.id)+'">Open the file</button>':'')+
+    (st==='closed'?'<button class="btn pri" data-act="att-reopen" data-i="'+esc(id)+'" data-ym="'+ym+'">Reopen for 14 days</button>':'')+'</div>',true);
+}
+Object.assign(ACT,{
+  'att-up':el=>attPick(el.dataset.ym),
+  'att-view':el=>attOpenFile(el.dataset.id),
+  'att-cell':el=>attCellModal(el.dataset.i,el.dataset.ym),
+  'att-reopen':async el=>{
+    try{await call('attReopen',{internId:el.dataset.i,ym:el.dataset.ym});await loadAll();closeModal();toast('Reopened for 14 days. The intern has been told.');}
+    catch(err){toast(err.message);}
+  },
+  'att-switch':async el=>{
+    const on=el.dataset.v==='on';
+    await saveConfig(Object.assign({},S.config||{},{features:Object.assign({},CFG.features||{},{attendance:on?'all':'off'})}));
+    logEv('Attendance papers '+(on?'switched on':'switched off'));scheduleRender();toast('Attendance papers are '+(on?'on.':'off.'));
+  }
+});
+
+/* ---------- Setup → Data: the switch ---------- */
+(function(){
+  const _ss=setSecHtml;
+  setSecHtml=function(k){
+    let h=_ss(k);
+    if(k==='data'&&isTr()){
+      const on=featMode('attendance')!=='off';
+      h+='<section class="panel" style="margin-top:14px"><h2>Attendance papers</h2><p class="hint" style="margin-top:0">Interns upload a PDF of their attendance paper for each calendar month they are with us. A month opens when it ends and closes 14 days later; you can reopen it. It is <b>'+(on?'on':'off')+'</b> now.</p>'+
+        '<button class="btn'+(on?'':' pri')+'" data-act="att-switch" data-v="'+(on?'off':'on')+'">'+(on?'Turn off':'Turn on')+'</button></section>';
+    }
+    return h;
+  };
+})();
+
+/* ===================== 4.28-D: demo mode (browser only, nothing is written to the Sheet) ===================== */
+const DEMO_Z='eNrtvduS2zjSLvoqCl7sWDui3EOcePDVLtuy3e2Wynb50PbExARdJbs0rZI8kso9/jscsd5hX+3XW0+ygyAlJUAkAJIoi9Xj/xDtkkQwkUgkgO/LTPwZXayWH+efovt/Rh9nxfZmPduU/17P/n0z22w30f2oWCyik+jzolguZ+v934vVpw+r1e+HHxTb7Wx5WSwvZvuPZpc3F8V2vlruP1ktL8p/VH9++3YSXa0W88vi6ya6//c/o8vofkRjKu7F5F5MypcUH2blr6ezP0bvZsX6//zv/28zelR8jU6i9c2ifNFHEn07gU8K9clfiw+rm7X2DNWeSdRnHhVfR6uPo+eL2eWn2ahYXo5+XX0tFlvYBFObIPQeSaDAstvFQnsxbz6Vtnwq6ayc5F7M7tEYPDmeX46Kxb3H8+368NDc8BDp8hBt/VDrsZPPUKj403Xxsdiqz8wNz6RN4U4vrwrwEGs+lHV5KG/9UF9zlE0o5vjzZlFczy9GO1MBL+eNJ6mA+txc3ayhsKL5+6TN7zO1/efr1eer2Vba7oP5ent1qYwc0cQjRLXg8+L682I2qr1IdBJt5AfR/e36ZtZ4knR7ssPcTjrN7bTz3K6eZJYnR//rYnX9ebbcSDn+7+gk2s6W2+j+x2KxmZ1E5ZdV30+ij6u1Lg/2UnYvzs3TfPS/yvaL7fzL7PCyqv3d4CaNxkgcsjESrLHWjql6hhqf6TgSQh2J5uuIMPpBj+6mzbYSs9fyaCxrNpaGbCwL2ViOqEwZIUvT+GDJ0Tgo+CRazmaXm4Z7Sfu7+6oJm7v30E3eaJE0lwGPdkjcbCgJ0lB2j3DHwuHTrGg2K5zN9jWHWnZMiC4rTNpxhSmfypGnunmmnRzGF2adl7TqSRp4ScvsS1p2L6bqhqbdwkEMraVBW8uCtoYu3r0s/qBF9N2tV9TqGd51iSOGxkTnlYSwZmtJ0NbSoK2ha2bfYa61aHt3fovvTmzv7ruuZp38ctbJL1dPZQH98kF64wvzzn457zB58/6jUTXBfJrooq6DhMjbu9hC3sUWWNx1aMon2w5N+UzPoamboLc0NEBC5O0dhqZ+qu3QkM5DQzoMDek/NKSTckgL5fxDYrgvbxazCsOdX1Z9P4l+ny/lv+f/mV3aNXYd3Scn0eVl9R+JBpNSnKotirel6PA6ui/wVhjeik2r19H9BG+UW7qpaqzsIq0bSnYt0X1Lc6CweXV6Q9HTq6/RfcJ5ehJ9XK+udWx3u9Ix2M222N6UOL1E+tfXUsziP/qDlUjsIBK1iaTgrIhENTQLJKo/cUlU/6xW90lUyJcdzs6VfMxDZTXSiguYNgTM/QRMDyo7iRbz5e8HoLkSj9vEMwCytYyZJmN9fgYy1p+4ZKx/ptvsXFiHdQffotJI9FaRhvpJIx9s2H3S2u4VkQ4Q5E6kA/S3F2m/swQiHR5s2H3a1u51iWrwB0hUf+KSqP6Zw+6z1nZvEDBpCJj5CZiY7D4Fdp93s/tck7GGtICM9ScuGeufNexeYsveht8URx9TfRqi4hCj4ZP2Hl+R6XDG3sl0wAesMh0ebFg+ae3ydZHqIzoQqf7EJVL9M4fpk/Y+3yChaEiY+kkoTLZPoNMnVq+PkF2Ir80avrb+xOVrM+hr4QwQ3YXT50ONaIL5UH/img/1z3ThrjkFY3s9/wQk+8J/okzuNHfhA39Gk/Gjnx+e/vrPqsdp+ZFsR//8JLpZzreHL6KT6OtBxYdF/M/oMiblf0qYPrpPT6J5idb/PZrHEi6dxyyL/vHtJLqMqflnLJU/i2n9M3b4GQM/40z+TFryl5jUP+bmHzMifyxi+WNe/1iYBRBC/pgm9c8S889o9TOe1z9LzT+L0/r7DNEKr7q760HupTwSIx3dK++k0lH1a2L+9V55J5WOqh8j46IqjzAv5RHupTwiUOWdVDqqfoYMRd0DsmstRZSTVR1VDYxk5l/v+3tSdav6MTI8B2uUP6Ox6We6pikyUeSiInVU/QwZEF6ZxM7AKPMyMIpMkYOBwf5SYf71QUQ4jDTxmtI09VNihimx+hoZisNclz9jyFBwRXkMmyF75e0N7Jse4hCdv375xOhEG1/svejuG083urxZLKBUlfb3joyiv6SVIxAGZ6r9klU9lbu7eUyzpkPVm64e4NUDPGk6Ve0BXpkWoU2/qv1SZHLq0aZndSgi81ZE7qGIhqfV28xMGiDEQwMnVS8bDtek470iCPNVBOG+iiDCWxH4eCWq0ZDUc2RJ5tGhk0rohvs1y8DjpgfWRyFRNECJrwYo9dUAxUdqLyBv2XeKj5SoxlQXN3GqIGs6ZNTGGz65KXXDL9tfy/Ax0vrOiK3vJp88Hb9+edZwyOqne28sP/Z0xWT37obr1b5h6Dcc/Uag3yToNyn6TYZ+k2PfQG+nfYPqgKA6IKgOCKoDguqAmHRQmn3SdDvak6gmSG5vk6L6oKg+KHW0iWqFolqhqFYoahkU1QdF9UFRy2CoJphZE805efbyVWNGws/28/Hs5au2s7HywficBPpvOTNhy8LRcrtZCltuN1eh1d/BGUu5ZcZW+yR83oItJDZ7d+0bZy9onxJ7+9hM3rd/+zMZSps6pD3OrH4+ftSY1fCz/ax+Pn7UBTWqj5jCgRrldrgorg/L1RFTpHa8SFTnPVr/J7UDRqw+two7YLTvQop24aSS1AoY6V1AjsGHLlgBI1odzbUuYIARrwZDkxRDjGLmwIqqdwviwIrUUSB+o0Aco4CCREZDQUEixVAYs6NEtRHuemJGiRomj8FEB0mtMFH9UuGAiYQLH9KEMgFDVhBIG0YMBKqHcTefaWbt1b7zuZeJsdhLNiMaZNzRPHjS3NGAzw47mgdPOvg+XsNOxO77aK0L0XSBii4qzVLW9H2K9dUeQThQ8uqlPHU4Pa0LqV8XMr8u5F5dILFXF4jfKBC/USB+o0D8RoH4jQLxGwXiNwrEbxSI3yhQv1GgfqNA/UaB+o0C9RsF6jcK1G8UqN8oUL9RoPgoWF3frm/MpHeTz1OZwQxhDDMHY5hh/k/ZblQoEKvgLRrb3WBcUxeJ3Q3WZAR3uMHDu61ukFbAX5zZ3aBIFGojTn06vOOJYmTzcXg3pGzQDaHKKmFOUes35hS1fqOkYaLyfMzvpcgepO5pbNgJsiYduDMEzCnWXTCxhhZ7wZwiYSqLmnv1FHWKQjF5ikwQnX+jiEJSyGKJxO4bay3v9IL5Rk0vGFN40IvCK/qR6tRBqtPMTmZqIuZWEbV3Yw5TI3EZsY6glNRJGWYYZZi5KMPMkzIUNZFZzUcWO5lDjUywMIcaRWChDAV3koS6gN4chhdLCDkFC1lo5lMsnOFBuy7OkGlUGXESRRZ6cE85MjvhdiBnLMTgQT2t+UGlR4mtRwpRmnpLnfkSRRaC8DCoLoJQ6xElHj1S6DTqJsmYb48sPKHeI9GSqbYQhLUKPAhCjXnGCEIXNejBCfqRgXuN2DnBzMgJZlZOMPNhIUgWdWEGy2GhkZWF2LfcjiWELYfiCoE0JLa/c6AsRFjGMCxX+IMl1Oco/AxnCbMfnP1dYQAF78TZQ7+T2/0Oxv3t9mgY98diO/cnbNwfkI9yh3zCIV/ikC91yOfQH3Xojzn014EfzAz8YGbhBz0woi+kitJlCv+CIUQ6l8j8iDjjAfjwZis+pLN1iRdbZ8aH1M7S1I4OHfgwpc+5V5/N6JDWZwwb0rkz6sdQMp9XciuNqXUWA4gOnYUckhkn0gWw01YmvtDWZ2Q0Dt2xokT1S01Eobu7GFikUWYYSqTTedyLlcVQIv2lOHmrkIMpSg5a4SFKLICQHfxhKFGI9drGGmYG1jCzsIaZD2uoM3MUC4C3OkGduON+xJ2wRdsL5kipqdWWOgIlKisQ1kCJ3Tu5I05Cp8ZiP2qM+PQTpQrVfmKouNZPjCrUeyAsPTjk72AzLFX7mfpRgJkfi5mjFmv1c7VQ3JE3Q2qXlDsCIoQySGYHtxvKQAxhPUaxA/4WDsdWK2LPIOLUoJUT1OyP2W3eyhBq/sZFF+YIXZg76MLcx/HVuUv7vBE8kc3q+ercpl3SGZpTmCmpdgZou5FN1qQyEz8RUr8OZ9bMPUfQRP3OOLM7wn0uHrLZqBk/TTRCXYSnPWgiVtSGRoolylZN2Pkthyc8dMTqCbXxt2YT7jnHfXqkkZHa7fA1QdFdIFVpPb/ZgWYVciV9Dtv+aYZMvUYE2/0dOqp0JPGK0HNEU+iEa2Yhg7+4wsm0EAPmwaE7ub8c4/5yF/eXe3F/X+R6d0iRpq6MPuam/PRUPu5894kf/UeqhmtJEjcLyOoAA1euoK6FzJuBzH21gLJ+X3Y7Du4k/WD/98ISZ94ZcxGBOxE4dfOAav+Jd0Inyvw1+p/a+u9i/A4jrlCuuYty1aS18H+q9i30X639PeRGXePK3PTfLq3WTf/Vb98DhqKtBhIXn13rmBM3C7i3W1ea4G5OW7jAeoTjxEkJHjrm4vtyI9+XW/m+/AefcCf4hB9c3vfk8myMXW5g7HILY9dnhkE8qXVGH0ntGX07l4cx6oJF1rw+klry+mD77WYhxJZCzUUIRHG7tB0y/XJ7pp8p1NwvQ5fmDp5PRN9rvkJphEOaoc3dAxOXG9i53MLOeUAyX4gaYotGbpNduKYdklbrw5iBmd07tYBTDJc5BH3CyOLYr9CQGZfZS+Co/KR3x1HPRriZORDdTXwigUluR2cO8bNQUBSuduTx1ToW1pSWL6ZyI4YI4X0MeGovjkTssIw5UJjkrlhmd/D2viNolSc8dpsaR8xe5SlXbA7DY/QSSxhaKVzlnbR4e3tKnwOu3lX5yh2FndRBwsAXOEg27i03cG+5hXvzgqCJI0dFj5XGPF2ixL9i5Jse0YylJ6lxophz00s/YTNLK/iEgc5qCC/m3fT43dirC4R4dQHj3/RAZObVBYKPgp14ow6gmTpCC7Q6TJmXaaEJKFqsMjaLtLBegvZNqaVEvbqAxhRoxYa4XxeEXxcSvy74jQL1GwXqNwrMYxQc1Fo1c5rUmpwSFmqNxB77uFgtyEZ9GDETzcaMHJcSn8R9BBB+fFjixSYhu7h9Sh8SXkDVKqG5ve6ExjnFZt4n2wURKflrxCqAIy15l0+fWaOs6jfvA6e47ZUxtTs8bmDWmr1kqpmY6zFUr9zvbl0uMFGD2HIvAhDdxqVevJpW+wF1gaqGKVanZE8nKqyV9aijkYpolnKsaAfzh7p2Uj/tZH7ayb20w2IrXXyYVNbinQcR9xPFxcYBL9r4ws7G4X5U40K4Sp1RFwivQesWVq6Of9E4IQs55+bjuLtY544vEs48PIjW2zm4XYVM7uTgVMKMO/PvDso5QZJUzErd80yWjEmhEmfe9CnhHjbgIuNq3mgfBYYPWB39o5eOSB0WqxNumTcpmXuI4izamSrKpcRXuRZSTn87a5k9a+HmdCGEq2P7sPzENsIuGk7TvIWG4+oMo7kvtefFxsG+Y+l6DsYOeGL1Uwtjh/vgH4zdD8buR/ZdGy4PzD/4Gcrlecw9WLkJY/TyyJ4jm0ZdZiN8c+J4c+p4c+ZoP9QshZHf1C7Td6qzKzrn7JGoy+yFcdXE3nJILm/fpnDIdHdm9Z7RA7MafoayfH7oUKJSbbQV1casRXw0XgODhxK1ppPwqtGD4kNC4dIwfChR+5H5UYZ5K6oNwYkSqMk970a8ukOovaYOhhBplZy431Uswq+oUmLrp15aKfUhrWJHJp5OEOZ+vFrsx6sRLy4XLWKn8W5eU4QzewFP4UhRqVk45ihip3OgKdoFKy6kX16To+aEA0Ida3XCnQ34DGX+/HygI8TBchGLhWXA3F2uMnXCj6lL/Ji61PZO01UrJrILrUJnJfp2b/mePN/unfvrWLgXnWRh+5T6SYntnSR2FOTM7E6M8cCcn9V7xdzhtjQmjdk7hdJ7WpUi4UfI4dZtdVSW+kW2vuVeQqEJImoX0cw6MDNd9B9B6D/ioP+Ij3OjasUBe3kFUyl2U3kAYvdx1Kv2uv5OLERl/06lToSFc9on4XNHTWJdgtxRDD22dVc49nJaYQBC/ao5MFs/XbUVDrn5Ct8orBIye1GF+tXEkWas5fsTv2LgxK8YOI3R6gAnzY5gxRUOJSeUygS9i7FDXTuKK3DXzo55EX+1eqhhZ2cImePaPjCzbspjv+2e1iEWuyV1MnoEY/SIi9EjnoxeoqSdWxg9U4V2nWnQSiBwx1v3geQWZkgr0ZB4vNyL0QMyKKUiMm9Rcl89WHLrVD1YmDy9hAN1vZwyZ1ZdYlKYjc/bk24nSFy9mX7cx9EnDlFMhRscvbPQsKk7uU60ZPD0Ig3ENluUOg2WOqhErdXAbD1SyjX4jJSTwdPKujuZ1/3bU9fbBe1XVZOnTtKOAN3ZCTliJOSIlZAjblLgUJjg9lk58LJQ1Jy5sMIt8XOguEEoyB80ieD+seO2LlOVXlPzub15jAIgSdTxwr3YVaovif6CSXhgnsLPcOKO+BB3gtqJO1M5KZOusYQ8Qe0JeTG303cm9MrYfuZoP3cY+R0stsnj8Bdkmu7Z7XtBJo+j/4Z02QPxRgxkHLGQcV5YjfAqgsTwIG2tLIoVpBFqELSw1wzC0BmklBKCzghT+HCcWS/5oK40FDw+u9lde2A2iLWmfiWDmKOfdnTGXFioT+2jRj/9yk+hTJtW4yn3ispH0ZnEWBupVTUqR+0j5gCwdUm5VxEvNCxbrTOFhmWrRoOhM7tLbbgDlkkcQIw6u9AKcUB2G+NGDIwbsTBuxCfXTo9zxgZVjVtFb8dTI23Repfc7up0oRI/obAZhkdMU79waYpHcmK5drsKLah702KnMS+XoOHQ1C8WmvoFQtNmFHTiSCLWu5D6dSHz60Lu1QWMhdO6QPFRsPsyhxOzxDJTv0BmW98Sv76lXsOD5g1rXci9uoCCyqALLrKNImQbdZBt1GcDR2AqAxpPoBJBllLmtloJ+3dB+gQtYanwIq7bjusIH9ONd3hnMyudRR01zLlGA8Uer0QLJRCF9EodhRKMtdaxeANVAO6lPzSQSlUNFkiljHNuj6PiSn1FVwWFAxeD3YBsukBa7RyagafVGCdeDKwjqirO7Y5RsyJqD3QTqb2SAiVoVJWpsoQ6mmjunaaXzK/2em4lWWPHvXeaXrCYBagXJzdHMW6Ourg56nnvXZ2P7UfOnSA1pRASgTsvvKvjlHb8RNaCq8PqpdsJjTj1JTQsLJ3/vXdax0jszWP50D4KS0U9VKBUS2fOXDLupOsO4+fB0zmvv9tHYZ0glbHMdJHOLma+Q0xyb84q9r1mMQhfV1u5B1/HEzdRl6ml1YUHA2kl6pzcnEpNW5LsdHLUPZFyJ1+nadlyGR6s8m5n9qiR2aNWZo/+SLW7K/g/pdH3SriDF1eGSrtDLsP8SyffUQOHRy0cHvVKvnNweDyxc3gis3N4lHa+oNLF3mWO5DtqZ+94Yr+sUmTR0OdwZifhGY/sKXhx1xQ80zW4pjdjrB6J7Sw8dVyYZ7rettcMR6o4HSUdjxoYQGphAKkPMB773YOisR2xH9uBXYdSv1S/uUS04WVQtFyTNEX77b4HBfQk9+JtMJhcuwsCA5LM3CYKJGlFkZgXq4km42lsnx8DRRLXXS3uuk1QROVWGawOp3r1B0EvZsOgolq/LLNDRTrDR/0YPmZ9KU0cd0Rp95oIVGM4RmTHyzV604+IpQ4i1nHJidYrZiPDbdwgNXCD1MINUt96dYCso35kHfMj67jtnft7Q4QXG4Em5XFXcTqFrcy8+Ba0xHBiR8wztFiSjS2jfmwZs1bf+x584H7oHPEOlgpINtFyO5OMXuukcr8o+O1wZYnrIqcEvW/ExrX15gHtlzZprGPmNX9RgJui94lYFM6Im2y38oTpvdiYlCc/t/CE9feum493N/rEamIxtrEQpqJfWPGFQ1C4kvNrDQLjsV8VYgdvqEuYer0Tu+h1n7WpAPZYee8YZijwxBULZvWG9bhQx1WgFtTa0N3U4RQz+73Hh1zXE6QusSH+jHtlKtcq5o5QCV239gsqmeP+Yz1Hg3gluGMXHx+ScjFw2j2hqF+lbupXqZvaK3UTRw0Gvd+Zn2xelyIz/D1oNrP7OjzFZTa+sFGCNqepJUrtSgljN1Po0Dwz3ieBcxZaIQ1LCh9a1Fgnl9QKH7br8DQpU893Z67e6CLkHiJglWxsktiIwdRNBapSWhL31JdyX4XaCnCq5Y2IM2GPmkIhLHSgdk2ChQfUcnMtPKBWG8jGA2oZvJZxUksA2XhAAYsdm07bZiGEmxXUCgxZWMF9EIr3rKLOMYqJmxvUQmByCxlpowOJmwcE1YQsPKDie9VPUR7Q5nV/8IDD4hAOR2qMQqBRcDKQ3QIZyP6ryEBlWsLPEDLQa0rCLBuEtqGxgwx0JPSZLkQ3tt9uwsI3Z3b7aH+3HueRtR4nje31OEUSWe/ZM+Xy9CUGrbO6Y3JfnEXHr6kL5fgrzOea4FPmM/wMIf380CD05mwMDjJeoozBQebC3rEfNBv7QbOxX6pG7JeqgQFChy5gCTNunWKEoOVOgduCyZtgM/fDwUUbs8AIQRaj13rbepKh2UkuvFzJHfEbBeo3CkZMCMd//oopMx5YjxXegd1G+T51NwM+Q/g+m/ezFMyyZM3Y02XUiHnMw2nFvjAPp5UlixOvsmSYh6Nq0H/sF/Qf536V1WK/ymrEqwuYT9O6QPxGgfiNAvEbBeI3CsRvFIjfKBC/UaB+o0DxUbAnwDjuENUKHmL+TSuiSP0qM6J5zVrfUkffMr+KeblXYUSMCtyVi0ztiDYsEeiiAilCBVIHFegT7kCq9C5rIvSXuk/7gnH2OxhpbuX8tDcKM4PEXMksrJnGoefKpD7vz2w9pq7KnKp82AXLxH4bXyIFYvbwLqLVfTNXfiB7FSiJImjpe9t1yocxsAVA1G8UzOb8QLU7i+/T7QzLBDRnOmFVH/Riv8RqvMThCGsb467rSNWCgWidh8yrXrGeNoJVqt2zcditpGa9KB3KrP2mmQ8RRzEijrqIOOpJxKXtKThn+cxY5b+44+Vx6ku+7SILbeSb8Q4HCweXqt3KvLuVe4H9dtpNVQDx5nNsN+A574vHFKBElFpYHfc9ePptF4nj5TRxEm+7K2rdxJtG/9huvkuU603ceXi7cEuNsCPeDBh1yuJRPlPVhIV/04kw9/xKnTSc3vfUg6z0ZOOgydo5MmrkyKiVI/PKzolp4DKYsM1QfBls88dFdT8uqsPhdBuhRQ2EFrUQWn7ZbUmn+QOTVbij5YCziHBHRlvSlcQiPLqbMwqu75nd92DElYjttWRZ1rmWLLVnsYnYkcWW2S+V27cfagbuZLIRUdRARFELEeWVfabTP9SP/vELT4/9wtOxtDNL8gVz37yd+mWRZH5ZJLlXFDoGzGoMFnpRklbyDcElkFuxsXvH9spWJOV+kgoH/ePHgxA/HoT48SAYSHGQHavcxowiKlkJdr6EO/I3dMaGeWnZxU1ldqxCJ52wjEBqvBY7RRmzzD5omYM6ogbqiFqoI+9ya4AvoVakXrjQU42k4bZ3MuZ1txF3VVpTMW1bpTVARmV+ZFTuR4PEPv0kxKufHS41Ut9pz4lVoX00J1a77SixdXCvhtSPDcr8CK3cqweu4mnEQYS7qqZp1yAxrzFEbyxSx9BxY5Fw3EUpXJdQEselbi34G4bwN8zB3zAfH1TKsWcYMP7GUeqRqJegYK5HfZWwpv6ouUnYbsl8sQvmhtT3Z9Ya5sIennMoEYZdFcQML1ZqaVlT6/RyWljekELXEDu3o4jhonZUNRA7sUAdN64piifWtDriYre1pLXcRzGxsO+ezKOJ7p60Wl7USuHsE8mYPZHMcd9a/VLq2D2ZCowxA+Go7SrTVpuszNphwew8+M5Y0OR+B/MNLcDJJDGMSWIuJol5VnncZahzJ5VUl6UQiZNKYmpFCUuVx9hd1/GQ4qK8Hce6d9lB2i0HqUsFNHGSSVq6jYVMOpR4UOqDxC4hPJK5kGIizoHTi7Mwlywsc1/KlqhSCw+pXcUedxbpvo5td5kzcbJL9TZSxO7yjuq9HBZaSXu7hU/SbxagLn0yN5/EMnTXaJ4PnDv5JM2kbGldzE4kuUgjGjvrOu7K37jrOlrKqehtEtulC5CVYkauilm5KvYjn+uOM1PwdBswlUuk4VO5RPpflsrFDMwXszBfzCuVSzjuZssdqVypg/8i9lQuxux3s3Fhr+64l6/dvIV2HtslxxK64jwKO5Mh2vWDaf6rJW4xA1/GLHyZF/ZDlehBDH/WamxgIJBWywMDgdTgQowtMwcXojCQUt6cJHYYiKqVhbDTrCZo3kZQDAiisMyLqfKruWSOFQPSBMXAH8clR3qtHWEtLcQTO+DjuNxIGyjiVx0Gw3r2gapo3hB6kZEW2kvRTtuv7dDq1GNspDqeKAGmhd96lWRkprtnM79e5/Zeo5dyqL1Ga5Ylh0G0EWzMQLAxC8HGfAICGEHjfLULb+xVGLWwWm592z5UVlgvg+G5nVuLU0faqda3zHqZj6l6DjXcAkPs3L8e4krsF7akjnvatPBe5tUFlO3XuiD8upCgXbBf0OYAqk2BuNQSexp7mR4lXqbnuIeIO+4h0oNXuV8XhF8XErQL9jQsgUbU2rqYW7tIHNlYmumhTo4d1O9i8zjC5nEHm8d9HB5Xs3ywHPwDCaSQXawNPYJ6QY26E36SJnZqMXc4Qy3RK7MW99t3IW9TYI/EVq7JnqXVUDbmE3VKjaEsicImcq8yhWgEFFUTpxJrlJHek9RqNolfXUbmV5eROPylfu+NY55kdn+p6QUryIhEXyHl6s13K1kYPTgB0FxWLZkt9Stb6XetKLpFJEqIH1aksY6x8mPsOMbYcRdjxz1zv3KZLknct7Jl8B7GmDppOzOxZEkEUyURHpK4uDv9zvHU892Z97tzXxrBkv+1e7dCkhFvao96k2TMr/s2gk4tx28rwqhdN5B4dZ+4WTqmXIppSv93DIRlyIR6dUHsIYSTrEvRC8/Nb98Ta8yDWMNuP0cHA7sH3dG/xNW/fSHI1EUxmu5GsNuthdXTVGBh9WoViMSXsuNGyo5bKTv+g7L7kUz2A+JvQcNxAw3HLTQc96HhiIOGYw4aLmYOGi6103CmG7mN708d788c78/t7285L2HEM7VLhtVVpGn4uoqmQkB96yoKEriuImzzrz13D4QbN5Bw3ELCcb/7gqxQTR3Cqt8jwaz3SPDY574gnjiA6kxB+FGIRuU17NcGUepAaLJboN0yF+1mKuSSOLBrjZxitl6LMOzbrtxLbL89w9zdtNXFHJnXLREouB2r0cqxF5vY4RIN22USzEEXclQhVkBGp88Sv77ZqVAXZ6eTgrmXbBggE3MHGccNZBy3kHFejq4qU+VIdmOuLDeNPOM+7xIOhi2xUzhxai1/Zc8kIY4SYDq5FVvrXzF7JTChMmDUjwFjtldyZ6KIvQRiit5JYaoklvqokvhRncSP6qR+VCf1ozqpH9VJ/ahO6kd1Uj+qkyZ+XfAjnGlmJ9NR0FilA5mH+l2UmkAoNeGg1IRPdWs1I587LjtTE9RdJQZ4FqSetZ7fn1jz+4mhnjWzvDRrQ3rEfhfhEb+L8AjxS+ynfiUI7PE7iaEImEeFatGmcDnGrIkMlt5j3LFni2FxcJ7YL7jVRcjbiIB6Ry2DjNjPI0mbWte2exa5l3mheze1bDh6yZlqN9Sv+gbN0M551bq23RtJ3NPFyawJjFkTLmZNeDJrbJdSAzOobRlx+yR9pQ4Cc6L0uZNaY2r9Agu3puZ7W7g1vdB36ni5lr5u4dgOGexKbe/clToVu28400oOEN/e2dLh1H5ZSDa8mDY6rkq3LKUWU8jNUuJMitOvZ0udpf5SteRD5rQgR+VFO8OmWyxGsFk5NSeNxpzEWa0nIpyMWW2t3OMOs9z3DrN6WKmjamKva8s087Vku0Fd2KkzYaTOhJU6E16VGdNbqMyYRsen0WAE5Z27zwwcse8apQZPjaHAeSR4c2D5b8JAvAkL8eY1PxmxE2/7sGss/03YiTeS24k37sh/Y8ROvO3fnznen9vfj2XBMUcWnBB2+s0UGn57szpOv9usRu4z7Tu34/+OrNYD/SYMlJywUHLC53p7c1Uhai+posbtxn5xu7ZSSeAmeuEuqt8thrrZa0sktTuIFUN/LJHUhl4TP4LOdeOPFqXMbO8UzI79HPqpVB8S1rJU2vBg2I9ekQmD5XIHzGN+KQo9UOsgUGYBdjpiOXqMMveL9BbWSG9TxSPbTRqpV9h9SCxHmyPoHfVgjti4OWHg5oSFmxN+mcBWVk6Lo0RTgNVKKfYUYEbtzk2LdMScmxZ2a0/6JY6kX63cEHptj9pPzJ05bmO0FCCieEg35seoGn3MvTqIsnZaBxO0B/Y8Xy14OvMaQuKndRr7jDQldtExvk4PNcaWc47eCk+bkcDUAU9rge4oPM3RCGTDS7krtCCx8HX25DjVgNGryuLD8LqYvARh8hIHk5f4bOtyNTaKWsOZBPUqd2C6kdb4TuXSV2GNxamDbEhmr3qwi3fRqpkjDlDrfObX+dyv1HXs806szgFS05ta62LrxREYJoHdHeIFwpmFR0xalTL3GhBsV4cox1E0XKvIHfsVJCD28ujUXk7fVSWhP5PH0OOqRtPa3aKqSswtHuzMnkfMlQnDPOhSJ1GXYERd4iLqEk+ibn+XEgwPsd2CpjFTzJeZsjB0fMdMKellwkUW6qxa0pZVS91acfF1dRBa7EHUafxb7PlyL6JOSQejrtqNeqlz5hCFtqHtXHydrgfrTXZ2hm5vOR5VKzX5rOPkzIBLvctVanXLqYeJOqm7VC1Lzn2JXAuDF+d26s7F1un9zLz7mduGzEXgQVuy03KJkZZLrLRc4kXLkWjIeW1QwlDZbTCIc7C0HGHfE8A3FWXpC+ATFv0Vs94SA/mWWMg3r1nIUjv5RmzkW9i5iFy6apS2NVFOXCRbOvR5aSqm5DEvkTJKRN2KWecozy1zFJYToo72maN97mg/1KyFMn2frLfEQLElFoot8YmqPhTNwTg2W3kf5lfeh7cp74Ne3GaWNGnFBqZ+bGDmRZ/F9nIsxFHDTSfGSKsrTmirkknMT1LuJ6lAyTkcl7ED1FqxpQwd1E5kWutyRI4rRfRaQMyPy+JextcSaQlSZkg1A/TGENUMUIwFdNtGoCUGAi2xEGiJT+E1DZNH09sytJgQVeuB2GusaSWGhBd1hOa5aexe6keOZX4kYO7HfsV+7BexdkE4knY19RM7q7Onv/xGgfiNAkqmabKlXoOFXuimVULKUZrLnubhSM3V+kb9+GPUcakWhjkuy4UcFHVc1Mtx6Td4ZH7dzr26zWJ3t3XH9e0kmm2u5h+35aM0psm9anpK/7X7++Cu6j8/rcvv/6yUdD86m5ydnU0nk+nZdDI+OzsbT87Gk+l0Mh3LD3aWcj+anp2dnU3Gk0n5+fhsMil/Nj6bnMlfTnaUaPnDsq3ppPrJeDIuf1E+Wb5lMt4Rfvej8dm0fHwymZzJn5xNxuPy7+n0rHz9btbej8bT+s2T3SNnZ+VPz+RDk6jp0avuZpo2MlUbmaINlkltjKeTcf2aybj8v7NS6MnZQaTSf0dnpUxS9KlURynzmRTxrJR/Zyn3o0nZSqUx2cpZqbqzqXxqMpnubOV+JDVRflf+phSg7LTUjezszlrKFs/G5dvH40n5n+q90zM5FuPJGNVGrmkjV7WRq7YhyjdNp6Uo42qIdgqXhjA9G+/w0/vR2XQ8HY+r70qjmUzG4/F4WpnTZIfI3Y/kCE+lhUm1TaZnpUlMS6WfTXfQ5P2o/EL+rlJZ2ZpU8EQ2uAMWpQHVRlha21llJZXtneGKqJaTgyJkHtpBEfLPgyJKzx2NS2VPy95Pp2P5h5wGpc7L/92RCFJj5chUs6gUXWpwLDU2HU93/Mf9qOyzbHAyHcv+lzqeymEtm92h2CWlXVpQNT8qI5SCSJMan53tgP77UakHKU1pmtWsLH9VqXuKTpJq1QTaIKo2iDpJUqmN8t21zksTHUsjPassYJfBW07bSWXC43qelH0u/78UabojEkpdVG3I58v5cyb7UtrZuDYzLs1MWsS0nkZyepRtVv092+WSl78rFVWJJC1VurJJ5b/OUEVQTRFUVQRVzSKXijirzHdSvaoSRY5+2aNdDkw5tyfSxktbKMdFDmA5FaalnONdwnY1iBM5fNLixtILjSuT3k05UU1N+ZJpaUXSJCv/Wv671OQuaVv6dzmF5Tuly6oFqAzVrI30XqyYhfxb2fiqZsGl2qfSS5xVfZKesFKK7PtkdzyRtl+N+LgaJum8as+wm02x7KQcsmohkfNcdqHyzDsLEnI2lXPorJpRk3oiTKTfku3Lgg/V78pvpbnIFstRkB5Xzuzp7jQrTVeOlnQ6UqPTyrVXQ4dqjWpao82bn4ENSa2VYyiHpPZ2Y+lup/vhLjdE0dnZbt2o1pjKGY/LX012J7WyLTkdpN7L341lM7Lt6e6sWbY1rmdbuYKMK59e+fbJ7mgmV0JpxaWRVS6s8spyqmHdZ1r3WbMu/6H7tN5+VEJIz1mt59Wwl3N2KkeuWvTKno/liElXON6roZR+F+Yi9TmVM0d2sbSp3bSQwu/iDEovMa7mo/SVsvfVtJC7lLNdIIB0O/In1d6nEnhaebzymV2oj/Q7091aX0u3G7HyBajWuKY13iygctCa4JXHPKtGutq9SU8gbbT89y6coLR36arH1Wogve9kt6+Q/umLtMHazKWrkQvzWT0npIvaRaxUzU3kKjuulsDKA8nBG493sRnS3ZXNyA3UpPLjciCqtXwXtFK2JzcwcimRFis9Q/ljuVhi+hKavkQzqBVMskTqa1pt5qqtgnR9lVmUb57sQl2qJWtSu6yz2ujlkl/t4nbxHHLLU+1tJ/WELZV7Vu1zz2pnx+Pqh2fSBKUlSFsvp+T0rBovtJOJ1smkCTyAqSRHZ1p70/0aI4dzXO0Bdpn7ckdRTgw576pNityHyXWhtnsSVz5nKreY0tzlU5UDKPU22UWSyxl3Vu/AzmSzld+Uu+jJtK5nWx80xrVHPtvtGSbVlBvvSgHITWK92ZFOoPLmU7lBqIzsi1wbqrVRfj6pF9Nq5RzvNwMiq/ewtQcfV+ccaW2Vp2nOyW8n0ef1bDNbbqelamsUaLdNklBErCDg1eflNpiaIxbloZ7Kw9tss5mvlhIs2hzW1w2RINJ2dtiKV5vQ7XxbyhWdzz5v5pvRfDnaXs1GfxTry2gv5Wwd3Y8erX8aPSoWxWJ0uhg9mC9Hp4t5qajZ8qZ8/tfZxfZmPRtdFYtFdBIVN5fz2fKi/Kb6QLO/zWER21BNNBJXO8KdaOOHT0Yfis38YmMQaXxdLEfTYrOZrXtIc1hTNkyXhlTbsp00pxc329mo+HC5up4tDQI9KDazxehpcX1dXPZR0MFhb7guEr0nC/DsRJrOVstiWyxG69nmZnMx3xbb+Wp5a8o6uMaNUCQrLfWexK52kp192Gxn2/X8YjS7nq0/zZYX85lpFCfFcrNarUeni2LdT20Hl7ZJdOHoPRkHsh/J5Xb+Yb7azi9Gm+2sNPnN1fyzQbpfij+Ky9GzYj2/7izat5Nosfr0YbX6XU7NxYd/lgeJf5bk1U5g+NlJNC8FWP5cflGXPvqwWF38vie8Nttie7Mp+3nz4Xq+3c7KCftxvpjJRy5n16v672lxXcpUv/2nz5cfS6z582JVXM4uT7fRfZLmPI/zPEsoiRsaraSi/xxPNEHlR7qcFMgpv/7eYkrn+PN03BB2/4VNZPCj7ys4M1gCM1oCO7IlMEzFDFcxG4aKGybMTCbMjmvC/J9laO345TtN1sPnusAcCHz4zfeWuqStdIkrKguXtvr++0oqDJIKo6Ti6JKaLUGgliAGYAnin+Nfxw2Jy89s0lbff19JE4OkiVHS5OiSmi0hQS0hGYAlpNhKkeIrRTqElSI1LMapcTFOj7wYZ801LTOtadlx17QMs4QMt4RsCJaQGywhN1pCfmRLyJuWkJssIT+qJZDY7MnA55rAEqQ4sicjpLlnqD/TpSXH3TMQ0lzT6s9skh5hTSMEsQSCWgIZgCVQRGqKSk0HIXXTKqjRKuiRrQI7XRL8dEmGcLokhgM8MR7gyZEP8IRjKua4ivkQVMwbS1z1kU3YIyxxwmAJwmgJ4siWIDBLELgliCFYQmJYjxPjepwceT1ODZKmRknTo0vaXCNS4xqRHnmNyJA1OEPX4GwAa3COTbYcn2z5ECab4QxEjGcgcuQzEI0bC0T1kSYnjY+6QNAYsQT4hU3kY1kCNdBV1EhX0SPTVZRgKia4iskQVIycLyh6vqADOF9Q2lzl6s9s0h5hlaPMICkzSsqOLmljPa4/s0l6hPWYMsRmGWqzbAA2i/BsFOXZ6AB4Nopt2Sm+ZadD2LLTBBM8wQVPhiF4Y1ORmDYVyXE3FQbOgho5C3pkzoJitBDFaSE6BFqIpk1LSE2WkB7XEpDjEUWPR3QAxyOaGRbmzLgwZ0demHNEvzmq33wA+s0N24ncuJ3Ij7udYHFT0vozTVIWH11SoyUwlMxiAyCzGHY2YvjZiA3hbMQMx09mPH6yIx8/WTNakpmiJdlxoyUZFi3J8GhJNoRoSWYgW5iRbGFHJlsYxmcxnM9iQ+CzGHI8YujxiA3geMQMYYjMGIbIjhyGyAxhiMwYhsjE0SU1WwIahsgGEIbIkJA5hobMsQGEzDHsbMTwsxEbwtmIYRFeDI/wYtkwBG8s1aYIOnbcCDpmIGGYkYRhRyZhGMZzMZznYkPguXjc9Mj1Z5q4PD6uR+aGcDRuDEfj5OiSGr0wR4O8+ACCvLghiI4bg+j4kYPouCGwixsDuzg9uqRmS0CJLT4AYotj23eOb9/5ELbv3HBC4sYTEj/yCYk3o7q4KaqLHzeqi2NRcxyPmuNDiJrjhnA0bgxH40cOR+OiaQnCZAniuJaAUXAcp+D4ECg4jhyJOHok4gM4EnFDrB83xvrxI8f6cUOsHzfG+vH06JI2tw3GWD9+5Fg/niI2m6I2mw7AZhEKjqMUHM8GIXXTKjKjVWRHtgrsjMnxMyYfxBnTcIznxmM8P/IxXjRjKYUpllIcN5ZSYLGUAo+lFEOIpRQGMksYySxxZDJLYHyhwPlCMQS+UCBHToEeOcUAjpzCEEspjLGU4sixlMIQSymMsZSCHV1SsyWgEYpiABGKgjfX4/ozXVp+3PVYIGShQMlCMQCyUGAHOYEf5MQQDnLCcKQXxiO9OPKRXjSDJ4UpeFIcN3hSYMGpAg9OFUMIThWGqE9hjPoUR476FM3gSWEKnhTHDZ4UGAErcAJWDIGAFciRU6BHTjGAI6cwRH0KY9SnOHLUp8gNkuZGSfPvJClBJW1uG4yRnuJ7RXrikpptFo2kFd8zkhaROkGiPhM06jOJByF1wyoSY1RtEh/TKr7E5uOm8rki8Zf4ux42UakNRgE/tsh8FJP4ElOzyBQTmQ5BZLNtUNQ26ABsgyFSM1RqNgCpOSI1R6Xmg5DaaNQcM2p+fKMWZpEFJrI4vsiJfuzYfaSJmnynQwciZoPm2n2kiZkedcUjcUOb9UeqmEoltO+vTWKG2pXPLQJ/d4fw7SQqttvZ8rKQNbn/LP+q6mvrt5g1vjAV39YuOGvbh4Moxm5kIqcxj8v/aShfEy/D5M5ccme3IHcm8izzkjvH5M5dcufh5c4JyWO73BSzE4raCR2CnVBM3xTVNx2QvsHFaY0v7HLLH4SWm2VJTq1yM8xOGGonbAh2wjB/wlB/wobgTxhm3wy1bzYE+2aYfTPUvtkQ7Jtj+uaovvkQ9M0xfXNU33wI+haYPxGoPxFD8CcC8ycC9SdiCP5EYPYtUPsWQ7Bvgdm3QO1bDMG+E8y+E9S+kyHYd4LZSYLaSTIEO0kwO0lQO0mGYCcp5k9S1J+kQ/AnKabvFNV3OgR9Z9i8zNB5mQ1hXmaYnWSonWRDsJMM8ycZ6k+yIfiTDLPvDLXvbAj2nWP2naP2nQ/BvnPMvnPUvvMh2HeO2XeO2nc+APsmMSI3+MJ0RcVQ5G7MS/CFXe7jzEuC4ZoExTXJEHBNguGaBMU1yRBwzZ14TTshqJ2QIdgJhscSFI8lQ8Bj9+JlmNyZS+7j2DeGxxIUjyVDwGMJhscSFI8lQ8BjCYbHEhSPJUPAYwmGxxIUjyVDwGMJhscSFI8lQ8BjCcfsm6P2zYdg3xyzb47aNx+CfWP4N0HxbzIE/Jtg+DdB8W8yBPybYPg3QfFvMgT8m2D4N0HxbzIE/JtgODJBcWQyBByZJJi+E1TfyRD0jeHIBMWRyRBwZILhyATFkckQcGSSYv4kRf1JOgR/guHfBMW/yRDw7714OSZ37pL7OPaN4fYExe3JEHB7guHfBMW/yRDwb4Lh3wTFv8kQ8G+C4d8Exb/JEPBvguHfBMW/yRDwb4Lh3wTFv8kQ8G+C4d8Exb/JIPDvHLPvHLXvfAD2TWPEvsEXpkvVjm3fe/EyTO7MJfdR7JtifANF+QY6BL6BYvHfFI3/pkOI/6YYT0JRnoQOgSehGE9CUZ6EDoEnoRhPQlGehA6BJ6EYT0JRnoQOgSehGE9CUZ6EDoEnoRhPQlGehA6BJ6EYT0JRnoQOgSehGE9CUZ6EDoEnoRhPQlGehA6BJ6EYT0JRnoQOgSehGE9CUZ6EDoEnoRhPQlGehA6BJ6EYT0JRnoQOgSehGE9CUZ6EDoEnoRhPQlGehA6BJ6EYT0JRnoQOgSehWJ4ARfME6BDyBCjG71CU36FD4HcolidA0TwBOoQ8AYrxUhTlpegQeCmK8VIU5aXoEHgpivFSFOWl6BB4KYrxUhTlpegQeCmK8VIU5aXoEHgpivFSFOWl6BB4KYrxUhTlpegQeCmK5ZNQNJ+EDiGfhGJ8GkX5NDoEPo1ivBRFeSk6BF6KYrwURXkpOgReimK8FEV5KToEXopivBRFeSk6BF6KYrwURXkpOgReimG8FEN5KTYEXoph/A5D+R02BH6HYTwJQ3kSNgSehGE8CUN5EjYEnoRhfAND+QY2BL6BYXwDQ/kGNgS+gWH1fRha34fRAdlJ05+gPAkbAk/CMJ6EoTwJGwJPwjCehKE8CRsCT8IwnoShPAkbAk/CMJ6EoTwJGwJPwjCehKE8CRsCT8IwvoGhfAMbAt/AML6BoXwDGwLfwDC+gaF8AxsC38AwvoGhfAMbAt/AMNyeobg9GwJuzzDcnqG4PRsCbs8w3J6huD0bAm7PMNyeobg9GwJuzzDcnqG4PRsCbs8w3J6huD0bAm7PMNyeobg9GwJuzzDcnqG4PRsCbs8w3J6huD0bAm7PMPybofg3GwL+zbB8Eobmk7Ah5JMwDLdnKG7PhoDbMwy3Zyhuz4aA2zMMt2cobs+GgNszDP9mKP7NhoB/cwz/5ij+zYeAf3MsL4OjeRl8CHkZHKtfxdH6VXwI9as4xjdwlG/gQ+AbOJZPwtF8Ej6EfBKO8SQc5Un4EHgSjvEkHOVJ+BB4Eo7xJBzlSfgQeBKO8Q0c5Rv4EPgGjuH2HMXt+RBwe47h9hzF7fkQcHuO4fYcxe35EHB7juHfHMW/+RDwb47hyBzFkfkQcGSO4bEcxWP5EPBYjuGxHMVj+RDwWI7hsRzFY/kQ8FiO4bEcxWP5EPBYjuGxHMVj+RDwWI7hsRzFY/kQ8FiO4bEcxWP5EPBYjuGxHMVj+RDwWI7hsRzFY/kQ8FiO4bEcxWP5EPBYjsVRczSOmg8hjppjODJHcWQ+BByZYzgyR3FkPgQcmWM4MkdxZD4EHJljODJHcWQ+BByZYzgyR3FkPgQcmWPx3xyN/+ZDiP/mGP7NUfybDwH/FhiOLFAcWQwBRxYYHitQPFYMAY8VGK4pUFxTDAHXFBiuKVBcUwwB1xRYnRyB1skRQ6iTIzA8VqB4rBgCHiuwuHWBxq2LIcStCyz+W6Dx32II8d8Cw5EFiiOLIeDIAsNjBYrHiiHgsQKLoxZoHLUYQhy1wHBkgeLIYgg4ssDiqAUaRy2GEEctsHhkgcYjiyHEIwsM/xYo/i2GgH8LrP6JQOufCDEgO2n6ExS3F0PA7QWG2wsUtxdDwO0FhtsLFLcXQ8DtBYbbCxS3F0PA7QWG2wsUtxdDwO0FhtsLFLcXQ8DtBYbbCxS3F0PA7QWG2wsUtxdDwO0FhtsLFLcXQ8DtBYbbCxS3F0PA7QWGfwsU/xZDwL8Fhn8LFP8WQ8C/BYZ/CxT/FkPAvwWGfwsU/xZDwL8Fhn8LFP8WQ8C/BYZ/CxT/FkPAvxMM/05Q/DsZAv6dYHHUCRpHnQwhjjrBcPsExe2T4+P2X2JzGDX8XJH6S3z8IOovMUWEppjQdDhCawYCP7cKfRzzMEfFws81oY8fE/sl5oh5cMw8+ADMgyOa5pim+XA03bBpjtk0H4BNmxE1+Lkm9PHxtC9xgmg6wTSdDEDTKaLpFNN0OgBNZ4imM0zT2QA0nSNC55jQx9+jfiHmLSr8XBWaHH+DehAuR4TOHUIfw6aJeXMKP7cK/X3N41spy2o7v5htovt/fjuJ1qtt8XlRLA9/fZmtD39cFtvi8NevxYfZovpzfrlc1U1UndvI7scx2atB/nESLSuRX85m16Pxh3VxNb+OTqJP69XN5+h+RIroJJKvjE+iz1erZflbVkpOSPn07LqYL6L70Xo2u/5pVj3+/8z+I/v002r9qVLeevtO3WJUXfr7n/rW43L2eRvdjybjR9G3kz91g8e/zQ/fPm98K4cQ/5Ycvh1P9C8peO35edmbmw/R/ej8odpMei8GzTwpf/ixiO5HP5f/KB/4+Wf999T4e/BA4wl2eOLswRP9W279VoBO/jre9+P55uvF1bzYrr/qDySHB87Pz6Nv/ziJiouL2WbzcHVZ2kD+avLyxbNn5bBcrGfFdm/bScLSPE0I5Y0JOY9jCs2PHszvcTHfFAuTAX7ADVAAA/woGwhogpbRVs2xYTTQGidWa5xYrdFgqxT/VjVBv0Gm2iCj9uZpodz8xOGRNxa7NFhton2rG2HC+NNnTAbNtzFCBo2QHYzw7LpYj97dbG4+QgO8QA1Q3sqyM8DVdbH+6Wv5cH/je271f8+t/g8a7nR2s14tVp++Wmyw6fOI1UAp/q1qgobxpNZvGWK+xfaq2QnV2gzWK1rbYmJ84s3+gab90VP6ZizSvKX9cWh//GB/p1fXs8vRi2KjeECKL8GyPNXOAIvy6Z/+XT7d3wIRBaA26V7yVCvVh1+1ScO3BB9s1Sih6bwsLudG0yFWI7abOLP6YG79VqDzTrU/OIkfFut9L3QDfC2ePU8evn/X0gAFNEBxMMBfi6+LYnReLGZX0ADxJZhDD7gon/5pUz7d3wCbJgDNzfBtbjWQ2Gwg4+kri6H5GDVpv48jNiOgbiNAzXFiNceJ1RwNxppo3+rG9z59mb4Zv33Z0vgSaHyJtvqeLkbvi6/Fcg7tD1+BZbyusgIXi5/+RzbQ3wShoTwurueLr6Pr2eX8Yr6cWUyzaXzQNH1MRDVXn8VLNVuD97QvvMRqBvY9J2uz81ANsmn8wmqtifZtwxm+fvfbu/z0WUt7TKE9puBEXCyL0aRYblartfFETHRrTBg8ERfL4qfr6vG7eyKGY/p0dl1s5aCO/q/R2fLCuLOktvElrfdktM2WJNwZ2bCfTCwriG6JU/bu6S+/PX/T0hIzaInZwRInq6viutwani5GT4vN1ex6bjwhNwxS7kx3Bnldt1K6yKuqlQA+cmIzy5bGM4SDs2HkadtjNWtptLwldNTv0Dw958n7t+9PWxpnDo0zB8ZZrL8W14hpXqCmmcGjy7VsI6hh9jlCN4/EsS8wNITDs8GEudmET5ezzfZqtpkXfqdn3CQTjy2OboiPxtNfst/EuJ0hAiBf/rE3xEflen26GD1abTbF+qvxBN0wwxyC2Jflkl0sfrqsWgh6irbs9pBztGW3F+ok7b/DJXaocADnaa/dZ6JOct0izx9PxON3L2hLi4ScCgGcytPij7U0yUlxdb1aXRrP1E2ThLD2VdlEaZPXVRPHPVi3sJfYehwnrc83bTeCxJu4se5Yj3e6Tp69pZNHj35raYuQYCFU4/dOF6Pz4uvs0ni41g2RxkIn+IrFT5vy+f5WaDglZ2Y7O/t8tb0qFteuDaMPYomcq3FwZwCn6qZN8rYQUb9j9Zu3D1+K5MnjloYISRYCSJYnV8Ul4hRxspkSCDR+KpsI6hQHTzhPZ5+v1i4o++7wzigw76Kd37978dvjyZukpTFCxoVwiPFsrubyXH263BTruRfxTKmK85RNlNZYyCbCUs9ex+a7REbriPtfgIV+k73LWfb0aUubhCQMEToLOLlZF5deNDSVl6CqLOB1+fRweGjDOfkuMdCPZuvdLBweB53nLx78Rs+nLa0PsjAEsDCnHy5vFgvnQbpphHCzWFSN3NZZ+g4z0jjicpcoabgb0e3xXT5OHr9+IlraI2RhSNpkBU+LxdyLk6acGTjBoljM7wopjQDLg+WmUbTleIfndy+fvX5Ax223iZCAIVkjOvH0w4di40VMU0GasYlF+XhYWtocG/WDkPYCfm6Rin5yyh68SaYvWtof5FhI3tgStuCiaUKam8K/EhmNoB3/hQw03FLodvh4+jTnr148aWeHFFIsFFAsv94s/jDGRHzA7RBS0Ivy+XB26E0+o8ZytxhnG+Q+eNqZv+YP+DlvGStLIbdCAbfyvpgviw9taWeqRET8j2zjB+38vWlnAwb0Pfhm+uxNytjjlvGKFDIqFDAqp4u5OVwRX5RzBalZzENGK94lrhnbtv53sMy/TN8/fZ/kr1raISRUqJ610jiaoCsyi0njfBzmYBKKWcbPvwMllXHmbaDc8umr3355PRXvW1ogZFEo1ym9Rt4KugozCfCobF6gvJUfvPKd4ZXp6wevXifT5y2NENImVDTjEDVHiHPKjDFDCGIYVzh4PtnNK95VatlC1rjI5eQ9f8/Ey5aRsRRSKTSBFvmv+WUjmwrnlRlXY2L/Nb8MlU3lEUpwx3hkyzDfdT75LX/65uX507YnZcig0NR0UtZjv3BOmclClc1zcqDorx+8smMLMghmWfDXzx5OTh/hdihMdghJFJrpu8Rfio1vejNLSWOb+C/5+F+bTX788uz9eNr5aNzeS9qPy5Mex2X72aS5BU3bp0C/p6di/OLFpKWVQqqFAqrll+Ljx2LdIgeapXDV/pd8/G4lQTsiuX+Qzp6n6hcvzp+nb+jbdpbIINnCYi3/1Jw8gK/bmdBTUEOGyf7IiL4rBHT25NHp+9PsTUtbhGwLg5ksN2XMNnq0bgA8Gdw+Xt2U0dp3+2Dt2HX+yHqO7kcPHjz65S3N2/o/yK8wCm1usynmy5Lf2xRLL7aZx1SxO9lASe5tiuUPurkt3YzHKg48wfn1k0cvH7x63tIOIb/CmOH8fL0qvmIH6IYlEmY6QNdN3BGeGUWK7hbdjBYQ+x6k88vn/EHOTl+3NEZItTBYIuxreYReFld+jDOnMN6h+FoeoMuH/7voZsSR3TW+GSdiHIRz/oA+S989S1vaIGRamNAIZ/yA3LBBluqE8wCOx44qYD+Y5jBn4udvH4o3KX3Z0vQgpcISQyUcvUonTjZzJR9gXwQnUKVOf74ZjWr4QTZ75bn2Ow9Pz6f8/Mkj3tIOIafCUq3WSIPZQ5FsLnK9zEgoYu8H0Xz3amfz90/Yi9+yZy2NERIrDBArp9fFosmr4DwzV3iV4rpYBKNV/tKpy3/dOtrpb/kv4t3DaUuDhBwKa3IoDbzwArdI3uRQAiGGobhmPOHkLlHOjhSC45PO07F49nLKsnamyCGJwmNYgqnE/tpmM/NUwa9lGz+Smdsa01+lyLbI6fmjN5MXLU0ScimcGArgGCwSX7NzYiqAE8wgfzDNd6r09utp9n58espamiSkWjigWqarlTHJHl+wc+ggl6tVwCR7L+TuB788hIrbNH38fJK9OG9phpBp4abSYIaUPhTiFnFu8ozBMvqGwDjjRMx/G/HcWEEaQTi/vHnyaPrwSUuThHwL51rgAx7C3TBGSvXAh0BAz39xoW1LEOOwiegX4xdPnr55kbe0Rci7cNEocNyGhhYK91LXN75bJPRdT3bGUaPvQT9nT1+cZ68etF2hIf/CE70AxOli9OyqWMw/Fl4ktOBpowZEsfjp96qJH1W27yof7QXtO6jpR2/ePcoz/r6lfUJehqfGep5YvbCGdSbUXM3z6BXD7nRONHocGShRTae/vXjz4k3L4EUOORmeNQyxESWBr9QKKVObYaC94w+S+m5kRL99df7w/YO0ZcIVhzQMz5uoTnOtxplqkQoDsBNsqb4DdbZv/kJltq0Jhi6W+jF9TseU03bWKCATI+ImKWiomINT1SIjBmIwXNEcn8tyf5TXPi45ffr2HctftsW6BaRfhLFwWJN/wRlqkaXGhOhgBMwPmvrOVNyePP3tND1NW8I6ApIvgmrhO42NIr5C543onUDbxL8GKW0xnb8KIf3w1fPzJ++fvmppgJB2EcwA6jRL2aELcxLHJkwn1Lr8nQptY2XohklEe+EtxztBvx1PHr7+5ZffWlolZF4E19Du8Yd1cYVUFWuaZKJj3bPq8bCcdDNb4AcZPQgy+jR/9pa9bxmmIyDbIgDbIk/NzUQDnIhOlDuq5JE5WJrBj4rbQyKhIUrWKO75dDx5Q6fjllYICRcBCJd3q5vN/GMzlPYDboXwoPJVPh7s5oEfCdB3gnd+Sd/kTyevWhZ/EJBUEYBUOS8W14UpDx8FsxMlDGIjnw+Whv+DdR486/xwmp2zJ6xl0rOAZIoAZMqrYj3/d7PEMb4SK5U9t+XToVzgXeKabRVu//uY5oRmD3578bZl0pWA5IrItepMzUx8fF3msV6ZKVQqfiiO2WovPxKiw5ySx++Tt28evGmJZieQVUniRtVj2zm5YYmCNuseBzsp+3PNeGz3D67Z4yTd77CcZPwXnj87bWOGX+IDp/IlhtXBZpvNLqNFvUTXhNXkRF5zD+Nky+drNqV5g27x8aP81enkaX+Sz+tkci4f+FI98bpW/0m0XUX3KT2JrlfrmXyd04eeRB/Xq+voPmXf/mHfL+6efzJbztbFAs2por5nXaUPz2eX5V5wfjHa3Kw/zdZhe+Neex9k+buHaYYGNtBSkIa1UWBtgC+RiIwhxAu3NejvJCCDxHf1tjRV6Ytis70llQeo2eRrcQTp3ptic3GzKNa3ZVLMd6NoPAKPH6fPTrP3op3FMWBxrHm1gIEhwY3OdLkAQpDY7S5D7K4TPfz8ZnG9WrrsQxlouQLd0iB70yAtDFbctiNvQH4v8zfvHk2SdrbGga3xBuz8S/FhtvayMwPo/K/y4eCrqO8QuI4f+lHiO61SeMyXV4Knlbi9Xb/fCIh5SfOHTyYP29mbAPYmfIIEcZPzDxG0W12OWF1+jCXHDjDbAp2xikWsm//ivtivaaf15MUL8XgsXrezjQTYRgKB3zVSgRq3jUQBfteW+tM72/h5arAN6SQMtuFPXWlIXWkoRDQNpTKwyiRI0lgsSgUvV1up2p9G5zfrT6O/jegfs9nvm9HfRvWvRqT8YPS30W7qy7+dy9mu3dFkdjmio12jYIn+25Nis12vZsvtbPemUf2qg9P6G26Bfesa4Wqz5LTcH/28KUavVn8sgWINbuz1y9ev3+UPWrqxFJhq2riM8fyqmP9+5WWoafMqxo18uo2Z+riwkLpVNepDm7Y3/eYyHHASsO8/Cex4XeY4SIhnT98/eilaHiQyYKVZI4OzcREPbqVZM33TeAlPb2f6XUajDbqm48gtrVg5tQQ0YO59uYnNQz4trovLnY/08QOK47A41ffpy4fnD6e8nbnmwFxzWDyplPJ0MXowX/piLblSOOm6kLl0H+TzoU22xX2zvZe0Zzd/FPPt6OmsWGyvRg+l+Y/+z//+f0eTYvH7/Gthc8w81KZEP1kENOvk+/vlzMGUnD9+kTx8jt8PaTRlciBKvpDYEOP6tLi+Li4dtpwniYhLcybGKNerqg3Enp+dn94GivPcGS6DHzAaXuL58+fvkyctVQvQfwLQ/8fFfFMsSt2ebYv5B2/VQgbgo2yj1O1KtuGv2nrj01BtuBuuTMes7GVGJ8/pL/4K/HYSfZ6t5N9/Rp8Bk/IZMimP1j+NzovreXXumt4Uc1kFZ70qn4suVqv15XxZbFclNHRwvNJQ4X420lO5Xp6+m0yflkVRbpbz7Sa6//faYsqT7D8aY/0ZYO+fIfZeyveg2MzgPKqFu5x9vtl+bcilBEXqcj1n/Pn7lznzl4sBuZgq19P5Ui5Wk5tt8UfhpzVKLNIlr56Mn73In0LppAM/R4TjQDiuCvdL8UdxOXpWrJUBRXRGM9tYPn/y6j0/fe4tlQBSCVWqSXG14+1ma09DY8Ii3Mu3L/PHb357DIWbjl+/PDNKlgDJElWyafFhNivPc7Or4oNTYZxaZHqdvXvLXr1K/WRKgUypKtOvxfXXYvSyuLqWYXAeuuK5Ra6HyZvzaZY/gnKdvXxllCoDUmWqVDX1P3q2Wl3N/uU2LpFYZHrw/ukvr98lT3xkyoFMuSrTo2JRrQgP5mXtTU/LSphFshev376mD/gYSlYuiQbJwB7gM9wDlJK9LRazWZmX/7FYO1WVxhaB3rx9RMWbR5mPQMDbE83bj8vQymmx2czWflpKbY7+zfun/P15/k4ZvwdPjEIBF080F396OVuMHtxcXM0Ut4CoKbO5+Pdv39Fp/nziIxFw7kRz7uc3V8V8UYweF+tL39mX25z7NHn09kX62zMo13hiFAu4dcJ1B7rcVAB6sfZZDXObZ58+Pz0/fSfTumwifTuJ1rN/38w25S/+jNYx2Eysq8CKzXb2uXz8H43tCU+ytIzuSE6i7dfP5VsXs+JLiSv9Pl+WLRTL5U2xiE6iebmvX/5chRzJVqvzyO6kdY9k9Qlm/4lcTdezYrNaHs5Qf8wuL+fLT3Wnqv2U3MNtbzalSmfL8ut/yoGMTqIPX+UG6fDWm+j+8max+NYYmHUMdinriuW3dDylrEvHs2bHKdM7Lq9t3Hf81br4MlscOvy82pt79Thz9JjBHjNHj0XepcfM0GPaGGoOe/x8tt6slgXo86RFn5mjzxz2mTv6nAtrn2fXs/Wn2fLiq95tObN1C28MNOEGC4dtth9y2aSt+wJ2X9i7nzHSYchlkTh9yDO7kT9cLT/O1rPlxazLzJZvtHU6gZ1OQKf/NHv+Q+PV0nFou7jYzqXExefP69UXibsWe28odvqq8Q551GtoNeniM6loP5HG/ymuR5/Xs8/FupBiO3S7XRfzZeVdoXrlq23qTaF601bq1ZxyAPXmsd0zb+YXvze8VG6YrnFjuqoL0uLG6aAQhcrXmRV6El3M1ttSrPrLdQy26+vKpd+G9fKUpQ31nuzfYOpJ2ahv6xllwmfwWJdFhuvDF+dVsMlh+OK88r/74UO9KxAejhnPHZMgh6OU/7VHKRUhRonEFZ0GJllcgZS3NkrgMLeu4NgWriq/U6MkYkKCbFHjimZTRknu1g2jNPEaJde+lMAjCCGmUdqfiOAAUd8BEkmWilsbIGPrpgHiaeuViojm8NBYHx7t6DT7IuEA49qPDBFxrPkEHpYIDTKRLmcXi/lS0SSnGVM1eX61Wm9Hm23x8ePscrS9KrajioEyKTjrckiT6tT9VGMGxMpOq5Jqu55/RucC6J2yuYodioZnNGI/owlCtOVztphdbOeyz80T+P5LjdLUtzEtz9EEnrAId0gshKfEVJVYD8NzCU0dQsNzEREOoXPiKTTroWbHQZbAXTcx7rp7+jGWpcxjxy1ook2zj+vZ7H8ayqAG8EPa0vVqub3ayNQy/TBc/b3xcFjUtabAXTTJ7ANMc20ebf4oPks4bltUM/vnh6e/6h2UdeE+z2brXYfLQSkeFVJzyiHig/4hNZ0eyqa0XgrX3IO7UGLchVYi6/smEfgYJhgTAVQo5fJTIfdFCxw6JBAAJdJAW60e3LB/4o39U6Ltn0zmjRoo4YLlWULjXJsD3NEzCntG2/ZM3b+XYR73CNy/V59kCJSHjg3eTcFjZupm7ugmg91kUZv9lSxPrx8l88ZRMu41fAlNUkO/5Ltt/eKwX7xVv4QJkBQNhCNxDZ5X/1LCiKF/wmWeAvZPtDRPkejmKVTItfokUA/zXJh66BrBBPYwadtDqttmWvUH2GZ6j+S9bDPLhMm1COroWQp7lrbsmQaXl9E2VSwTGDuqzbp+riVPqcm1EJeJZrCbWatufokbDpSo41d9koewUFrWmG108Evscp057F/e1kBjwxRMGlMwDTaMlHBh9DT2QxWBMBCpgF7/E7juSeNMx4p3n3SehZQyIjqYJwROCGm7dWkQN+XaR/W1L2a9esZIavIvDgqHQLyBkLZbF54YZl7cmHksnGHymLMOSzw87RPC+s2/w5KuLvJpEAfD8zjtMvXgJobwlh40bY6jAvRXn4TbglKRpsTgRl3WCncypO1ORjsoY6shCdfLJGEmd+M4UxMCtzMkaeVGWeJ1mgiyXaMpz41OxzUb4aaGtN3UmEjFuLHlDmmsGUtMTse16ENohJCsrdMR+kAy9cQkP3Fbq9dA5pQanY5w9BBua0jbbQ3LDCt+1ljxe+27WRznpp0Mc0xBCncyNO59Zkqq9V2ZhDEPZqIszkWXgxOFGxtKeq0aZdqYTg+Xn+ThekkykrdfNSjc49DW8IwJucgayAXpZaU0yYyIjGv44LaGtt3WkNRgpVljqQh3OmRMcJObIa4BhHsb2nZv05iLvNqqgV7ykIcnxjkx7W1cYwn3NlT086XVfo01dnBBln0maCq6+FS4raFtURommrs3BQA+fBJoHBNiRIOZY1GkcHdD2+5uWNxc9nVzZYHOGiyNjUAwc5w1KNzY0LYbm5gb4LY0LNzG0swIBceOgz6FGxqah+hZ3OhZv6WiJA879IzBDQ1ru6EhmWGpoI0NDQ1ilbkwgsDE4V4Y3Msw0u9UIRcFvYe8Omf07iGPuREMdh0oGNzIMNrbs/AGisgDnQw5YbSLZ2FwQ8Pabmhi4bXtDtNDSjKjh3GsDgzuZVjbvQw1AFGNYGU33ubVQRYL0zbGQVgwuI1hoveWlKtHQvkJjcN0MDeDwY7dKIPbGNZ2G0MM8eYxb6AXItg2hvPUiAwTl6HCbQxL22H5pt1o3sCFabhOisSICzvXDLiTYVnUK2QwznQcqvwk7bPa80QY0WDn4MF9DMt7HyaEaqPVJ+GOTDKwt8OJgsNNDY9bOlNu6CVt9JIH8TVlbLHBmTo2bRxuaXjbLY0gBry7cWJyL4f+w5jHEg8mcbvIIA73Nbz1voY0YSjSgKHc8TNe45jnEgrWe8hcPYT7Gs5CQMFcPxMGnI8iziQe3BhIh9vhcHPD20XSJLFXrlA4NEqQRELDeicTxx6Vwx0Ob7vD4czA5Ytb5PIFFRIa1rvJmaObcJvDk35c24EgVdPqAo4m48Tke1xcG4fbHJ72jszglUNVT43huCgZuW+amS6jhRsdnvVzsRXS1mBOaRAuSgjC0y4uFm55eN7C9xjob94IcePVLO3fvSQmTa/j5DAE3OmIdpE1zcQL2igLEGqBlDk6pmnosE8BdzqiNXhDDFs50tjKBTkXizRlJkfjSN8gAm5yBG03gsIQZ0Pan6e8+pclscnDOLKViYBbHNF6i2MK7yaN8O5e0KnIeWLc1Th24QLuagTvSZKWZGEzhzbr07EkZqyLT4EbGSHaxXObgtYbgHAYJCohJDfuYBxwqYA7GJH06d+thnwlNBZ5l/7BrYtoh9BoSCIGBmdh+pdTk0dxQYkC7llE6/gZw6KuH5p4yBiMhKWZ0b24piHcuIh2GxduOBjSxsEwyMZFJigZnIzDeSZw45LEIRB90kD0w7gZIYjJzbgQ/QRuXZK2W5fEj+8NMxHLspcdTrwJ3Lok7bYujH6H9S+l3IjKOBxMArcsSdstC02bbG/c5LF7BawnGYlNPoU6fEoCtywJb3vcSwzAYdIADsOdapMsT01QjCuQNIE7mET0DiSlDTaNhoxeT/KMGT2MY6FP4EYmaQ3FEIMPzRs+NFyYXhonRhiYOk5ICdzPJG2hGB4bzkiNCKgwh/iUCCMMzF2OFO5oknZ0k2CGExJrnJBEH3eTUm7GfR1YYQK3MElbuqlRgquMsEwa+TG9loiUUSPY6zrVpnD7ksZ9T7UlIZg0KMJeScspJ0Z813aq/XYSXVzNLn5fzOvylHNYnrLGMubb2bX8siy4UTY7W89Xl+W/8DpjxhIlBQgblLnr306i1fKiWCw23VuTudq71harTx9Wq9+7t3YoiPLtJJp9KRbdm5Kn1V1Tn9eri36SHaoSlaP23DYUuX+jJVHnGAr/1mQyj2Mo8m4DaxqKFt0sQ1hcQ9GiuTLIYD8U40nZhll5WuExq/LK1Iu60W+GO6VBbYH6xBx6XkoeLNi8lPBhsHkpz9Rh5qUM5w03LyVNsTeGshB+gKEAFhZgKGSucrChkDnBYYZCArEBXWQZJKPNS+NItJiWh1pj6Ei0meRldq59JNrI5lisWjSlrMnISLRoTgLRNmfGoDNjijMLM4NkSmKwGSRDkYPNIBn2G2YGyVInAZ1ZyWkF32TA1XdgmwyZiRRmkyGTfMNtMg7FwcI5s0NtqRDOTMZABXNmipX0dGZlEmQ4Zwa3e0ZnxqEz49CZPbH4Mhb0wNRRO8gEarGilZU0bBOoo3ViE4h1mY/fTuQlFugMCnp2JZ32jugMIt22KqYZ1KKbZUKYawZ1ksw8gwScQQLOoPPzIFNI2Sr1nkJgexNgCoGTfd8pJIuGhJtCwFWEm0I+O2oSduPaFWUp75g091iv8ultLaYOt2lM2TuaTK9NY7LMGmp5bVpSNsjGYWjVycNewOwvEugvkltYceEa2dtdOMesVWuEJWkgd3Goox7EXUA3fxLMc5fxvOGGAgKe/Tc/gd1tWTAgsPORNT5DOR+ZTR3K+SioVC/n4zbjVu66jMKyOZ8UOp/UAMT2hht89heki80fEMr+kMgBRg0HFQAQPABUIBM7g0EFCp/TEyqAMGB/qMC5vc6gxWa3QB0oMNTA8GrnetliJpW53gHx6oPfOkzMnoj6gcM5zMr+E6nM4g+MRSlHzN5YlLKTHRKw7gNqdIO2zFM9h1M9vwVg3bmh6MqehWDvD/B1b2Adeo3+U11WLAvP3gMAtj+wDhmT3qulspL3Wy0ViwvA3qtH/DDAuuuI3661Mk4+mDMDp4q+zkyZX/2dGTg+GZ0ZqCI9ry4TC3zMV7ik/mdLj+0mC+fLWLe52P+YClxjOFTQw5d1ba0/sO4YCtIpRCEEXAl89gExCHjKN09LGCFISHNa9qeoDqDuAUgaElWlbogDTQGFQO4PjEO333sKuIJ+us7NENxSHBw0c8IQraZTWdM1GGJvPcweDzQDkVxmnwGjFwkNv5QrB8D+DgjGCPZ2PIoF9HM88vqYgIizAuIFQuwVlLj3UID5HWJX5YrvZl0CdIIMhXJCDMQ8uuJ9WjkMF3XSyl9Yt1St3CuM4Ortx5xHEhi4SNgtQKkKzNwfpfcI9mkh24Ea6R36W1YjChi4aMI9++IrHpEKXfmD/tkREBTph68o3QzARri2AjBcjvDbSGSAYeX9E4zglmtICUYKM95/CoEtfrhEBnntRjhiyB0+36Y1iP70RIthrlKAoTj0MySLc8CnggGfClXXG/hUJkdv4NOVM9Smm+XNPwEjig8BQWYXCeMhibiVEIMDxhxytrvDpo4VBaGcnAZFA8OAk4HuXeSNs8H2Lk5oO++GcgXghg4jGy6z0yNDuWueRIBMrcMR0eyKYKgluY1Qy6BogbLf6A/cHGIUDjBv/6h/uG/rh6UqkHZ/LBVoz2wMMPSNpLcQp6/gzL2twcdtsXBpeyxs2l6nnc5Q4/Tl7QPh6AgYq9BvCilZ7wHoiAOuEQzGcx6iWjEI0PT6wnjKTqgXjKdM/P4xvGBCGB0ZjIgkWfhVTYG3Qob8h4Ppw7pan5jNjhEwPV2tTyAX64iSBKIb4emy7/xWtgS95zfE/PvNb2d2dCu5QAyXcX7DMEiS3wbG6JGW0nEf1x9jdGwwjxcGCetCBExFUFLlAx2gfZDLFuGQ5X314YIrIQ7aM7gSbpEDHKAdyBaFIX00NkzMnsV9nHmIXSt1hEPJfKIOjxVBrQTn9ByKA6EdZChuA72G86h/PQy4Ge6fgxA21hYmgRknJgzqo+Q2EgfylIZLHPCI8GxjqxCE6rliwm4GSBxQckJDgcPwdNJ7bVMmeu+1TYmQ7Utsx0HB4VvIglL2V709kJJT1d8DQSvpx5/5JJp3Yx3NzgxGG9JbiDb0ybxhQauLdUxx75k4AA/1Ac7Oh1NOwMQBWD2lP0wJDbU3TKkMbE+YEpbTDID0gxj/YIkDrqp/FAbPUXYL9EHgeemxsIUrcNYG0/LZY3SiSQJmM8AY+t4zSZmXPWtbwWjsACk4YC0KBQgqve2df+BaXVpJdtgD9QQE3YnR7eJ2Y2uNPgqDDukt1OjzWIbioHVij1im5mBQAcv8BC3QpkSADikVU+lmAOL3EFMcMkBBqQIbyKW5zuutsgecnG0rBwmSYIy+A0bjUXELZIJy5u0Ph7uqNLVrzZW8RLrlaAWI+Veo9lBRss4ch7xTbFWwaDInkAcDtmhisNYhVdQB2TvhAPawSKOSadEfYHfBW0fjOtSg80AAu4vZbmf6HjFE4dLBu14SEADeOhBE5ikOw/BoasDq+xPSHnwlCZesRMJe5dIJVgkIr0NKrj+87k7k71ozaFAF79UgxkB1eWAKSP/bO9yTomuVnxDFdBwnYBjyRm8h5E0Jjx1YPJkz1atjvHqAmrnK9UGBsDePcoxdy9/0RvIU2XoieR4RBh0riRhnEAwqo/kt1L0BmSLhkBWf61eCJrN0s/7eyIoP2cs6VokLxVW5XWRX8x8Swu6TmNytYFA4OArWauuLsDtDsDpL1q/CjzNNseNdAUbvyGBkH7uFYn0eoRJHu8LDeY1Ux21UiCs8YlAYI1iFH2ft3q70RP8lBWLDPWlWn8KjrCPWFQqsh/My2KUBMCi4d90gF2rT+S6VXt7RXYCmYyfN3hGGV7LbuFXZA2rrWumnP/7j2PN3LQpwSxxC/wR3uBcNFsNoNiwY6sZu41pgj0sDj1ZNR1k6BlXCRQ2wClVfA5Yl7D8UsCJG/6GAaGBPYsOnsh7pc123eSrB8DR2G5fSKn5hYNdkuG4PbKNwGCQ01BB4j3iTPGgE79FysgCDH/D2DmfVjq41TXoD6wr92/MmWZ9YwU6Qv9kDwSg1dgtRaoGLqcYZDYbeZSGztMHJLeDdrx42fyz0zsWwko7pif3RO+P5tHeSu6NMK4MhW0zcBlR/cDIBcRWPnOOO10b3L8lgPXl39xuhSzIEmuzKAbg/SAOXpCFRaD4Q15Gvz3Xu1FohW64zT+eaNf2qY8B6Rv3BKEeIIIMhguwWarr5XOPIQk6eroEFPUMBfDLcWUeeK9CS4uHH4qARMMe5F8Fno96t/lA4ytEV5N2qsQOmEcCPWVG0zheKB7iJ13FcgnGQLB18MX6PQJq4Y0ZoP8DGZ8vfGXALVY/Ho05oHhT7zLslf/UMqvRJue5Uatc8hWBUILuNq4GVU0h/zNpjL0DCXVJJumXdB5hCh8UiYF4EpDgCXC3iLrV7lHsRAtMH6gVjodKM1LiMQKAs3I/2j3aGhE7/YiIOeuF4xURgOqvRRcKwT5bfRjF+NQE/VJkx99UMbWYBxGwGRRb6VIAnHW9EC0U2wY1f/72LB4Wed6P3exbj9zkP511vRAuTkAaBlv68FSQ6A7jIONRFzT7XBJJu97GaXCSHsZ88Hnp1BZ/gpo7XPg+4VnGosvDw2NkbGPeI/exaC6ofMO4uT9KSTrBDGRzGB3JyC6WRPHKC4qBX1He9p2FQ3BI4lgScQlDG/tySx/UyHRN/e6aB+GRFd63yHKjyOuxt7zQQ1xa58zUNA7pZAQbMGh0ZjEfldOj3BYVNZwuYBqJAU6H9WKiaTR7hjCxo2RoWDpINm6jdRmuH7Lhw3JIrsbBVPSRXFdnOF9b3Z7bB/WxG7wNDePltXM+sbFj7Az+uy3iOdaGpz4WX3W7kDXlDQx6wirVPNHUebkebhy04kEehMpU4jEHlt3E9s4LY9QcmPW5aIsFqXncDdYOUZwIhj8EwYp8o+GPdYmO/W+yoRYNM3qx/4blbqH+jJMP2v8jUFXfYSTCzF4IBvPxWbkAGHMRQKVbl6Nbft8GiqD1JF7j0DrWSo0rlBKJY4QmvN+KvUOjBbig3TygY88lvIebTmTPevU5u/8Ogayk5WqKKeqfIIPFFj/pzJNwGi4S9m450vYY9UKIKTAM2TksYwsjTW0hUuZVq3T6xBSzkVQFdSbSefJzPFp51TIUa5P0nHrEFXSvH9SQTfK5DIx3TtwZYU8p5A0Ar0N46Dp1b6l95HUR4GL0jjE7lt1CzMiwpGji71nWL69Hui4H1iYMtKWH3j0oiQjAmJhzv6ApD6nwbQu/yczCxpJ+rcO6UgyL/MEqT38aNzwq61f9oDwH2APdXxqFyQZSm+h/t1T1PIOTfI4qvVYmlLGA8pULF9az9BOtKBoinBHVUTFNIwCg+Ed9GOhVkUgMkIOQBkX8l1WtYFzPcBvKvJEn0LxcH66wP65IYpb52IFQdOoz+QcSOK9MFDA0Ut3Ezs0dIZ1feZkgXknuF1HRaKANy2jCPOSSlFGBlc16SnYdN18673sEY5qIln7jKjjfS9Y/Id+V1ChiGJ24hDE85nQ6sVE3A2x7chTn6h+H1xx0U+izU/a0wRWtg1a5ce7UjBik7EC0BA9TEbVyB7HP50LEmpnMFYWED1FjHcq2hCsa5y3kd7RoW180bR7ya/Bbi/JXVtzfe5hqIVjVOrCenVpG2zlJerRBKRzyBgGGC4jYuVHaxKd0vwQmQrxQMXVYcbIB4goPWApYl9Cg7HbSuwJFCO0zbqJCl/4bpzpwwWjsONA5UEi8sfQBaM7szGG8obuOOZx/MuuM1sv1BFivp0/VC3yB1cJSCksFuN1Wuug0E3fhwyXm3JSbArZ+gOlE/6CZwcXIQcGKemDBuUSS3kY7gUXQ3aDbucUJ2vbLYul7KFgiIVuppBKiq455CHQe2ZzoCDNkKQbHC6kFhKA6lgEh/KNU9Esep7x/4Dl5XcrSA0Z4ivY2sBpWVCEUWQkJzYHeLB3SRXleIko6XEITaZXgkmORBK+Hkwa4QbdMUPP0HuFv8ABiHu1vcfS8WCRo7SMJmKbTJUwGQnNGvwThNkd1GFLs776YraBACPI6bt430RmgVZKjnlR4wmLg/Qgsi4QJmSrhsDAb4ifwWmBMPxivu6B76U5qOsjxdq58NtMiYxwUCJGga5XGKjClHzwDzEmD2wa6CdR0E2hV0j8PdvmEngVu5Hmc0Siu5DhPf6MgSGGaZ3EKxRJ9qoyxoDBELF851PAZYyRYeZNE9n6L1rFv4bE8SCxJEAUgs9cLO4d0i5Aze73zZdj/KBMZk9U/OAhNC92Pl3zfrT7O1bHgex5ANjks2ePN5dhHdj6azm/Vq99OTaLXeXj2erzfbqh2Dd4whEROLQ0vPZ5fzYrueX4yMzX0sFhtjexA/jpP+7cGjTpwd2ntTbC5uFsW6XXMELgYk7i0egcHCcutQt/d6vVqsPvm2AqMHCe0vFRwEkvQwDwIRNJICyRbFZovJhTUGx5JkPmJhPaRwHGncTy4K1U9pD3VRGG5GmcMcsEbg5Ka8r8lTqHXaewZReC6keW9bZXAkme9Ioq01rmfvOpTNu2F79rNxRWavfjaulOvaz2Yt8X79bFZW7jAFmlVNO3uKZn21LvI0qrn0cDfNGhR9GmukbPcbvmYgu5e3QKRrht/6SYc11wiC69nZBtndYySaoGwHQ2uibr0U1jz79hnNGE7tmPSZlTE0s7jXBI+hjcWsbx/h5IzTXoLBsYzznoIR2E3C+uzp4CwivOeeDi5rRPQ1WAJ1RnrbP4UWSzsuRhR2kfY/IlHodWjS0y4oNFiadusig3pipM+2CZopY/2Mq3nhZJ/GGlfv9dzQNe6p6rKxaBRQ7tJIo3hjl0YaBR26nGSbOe2dWmmk4HZqpRFj2msr04gl6TJFvp1EH+fr6822+PixbO/jJj5oTP5R/SC6H/0cnUTL4rrEix6tR4/WP41OL2eL0YObi6vZbD2PTqLtfCvhpIer5eZmsS2W2+gk+ny1WpYfspzG5f9Ejb583ICFXP5heeejYlEsRqeL0YP5cnS6gK89ny3nEsDSXkmMr6TwldT2yl+KP4rL0bNiPb+Gr/vlxvw6anodgVolUKtB1EqMaiVQrYRYXzr+sC6u5tejZ6vV1exfHmolRrUSqFZCra+0DCWiW2LULYW6pYpumy/9tbj+WoxeFlfXxdJPt9SoWwp1S4n9pYgFIZqlRs1SqFlK7S/ETAjRKzXqlUG9MqjXN40XTorlZrVaj04Xxbq49LRaZtQsg5plxPHaq6K0oEerjdpRRLXMqFoGVcuo9Y2I/SCKZQ3FfjuJlqvt/GJWsg/fTqLiw2a23P/1eb36uJ79u/pjMSu+zB4vik+SqDh78OSfNKbJvWpWX9YeRR6pos384veojjIrf5Xeq1zqZb3nl1Dn4VeT8aOfH57+Wv8yqdqrdoESydn9smI3ovt/r7WziGt6ID7ROYVaS5uvm+3sOvp2Em1n/9lG96NfV8Xl7HJU6WB0WWyL6Ns/TqLN1Wy2/XmzuSl7/vd/fPv/AfjLFvI=';
+const DEMO={on:false,data:null,v:1};
+async function demoDecode(){
+  const bin=atob(DEMO_Z),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+  const ds=new DecompressionStream('deflate'),w=ds.writable.getWriter();w.write(u);w.close();
+  return JSON.parse(await new Response(ds.readable).text());
+}
+(function(){
+  const _call=call;
+  call=async function(action,body){
+    if(!DEMO.on)return _call(action,body);
+    if(action==='load')return{ok:true,data:JSON.parse(JSON.stringify(DEMO.data)),me:ME,v:DEMO.v,ver:SERVER_VER||''};
+    if(action==='ping')return{ok:true,v:DEMO.v};
+    if(action==='save'){
+      const d=DEMO.data;
+      ((body&&body.ops)||[]).forEach(o=>{
+        if(o.op==='set'){(d[o.col]=d[o.col]||{})[o.id]=JSON.parse(JSON.stringify(Object.assign({},o.data,{id:o.id})));}
+        else if(o.op==='del'&&d[o.col])delete d[o.col][o.id];
+      });
+      DEMO.v++;return{ok:true,v:DEMO.v};
+    }
+    if(action==='logout')return _call(action,body);
+    const er=new Error('Demo mode: this is not available here, and nothing is saved.');er.code='demo';throw er;
+  };
+  const _ww=wcWants;
+  wcWants=function(){return DEMO.on?false:_ww.apply(this,arguments);};
+  const _pb=previewBanner;
+  previewBanner=function(){
+    return(DEMO.on?'<div class="note warn row"><span><b>Demo mode:</b> nothing here is saved. It is a full year of made-up data.</span><span class="sp"></span><button class="btn sm" data-act="demo-off">Exit demo</button></div>':'')+_pb();
+  };
+  const _ss=setSecHtml;
+  setSecHtml=function(k){
+    let h=_ss(k);
+    if(k==='data'&&isTr()){
+      h+='<section class="panel" style="margin-top:14px"><h2>Demo mode</h2><p class="hint" style="margin-top:0">Shows a full year (July 2026 to June 2027) of made-up data for every department, to try things out or show others. It runs only in this browser and never writes to the Sheet. Use "viewing as" to see the app as an intern or a coordinator. Refreshing the page or pressing Exit brings your real data back.</p>'+
+        (DEMO.on?'<button class="btn" data-act="demo-off">Exit demo</button>':'<button class="btn pri" data-act="demo-on">Start demo</button>')+'</section>';
+    }
+    return h;
+  };
+})();
+Object.assign(ACT,{
+  'demo-on':async()=>{
+    if(!isTr())return;
+    if(wcCount()||Object.keys(PLDIRTY).length||LAZY.size){toast('Save or discard your pending changes first.');return;}
+    try{DEMO.data=await demoDecode();}catch(e){toast('Demo data could not be opened in this browser.');return;}
+    DEMO.v=1;DEMO.on=true;PREVIEW=null;
+    try{await loadAll();toast('Demo mode is on. Nothing is saved.');}catch(e){DEMO.on=false;DEMO.data=null;toast('Could not start the demo.');}
+  },
+  'demo-off':async()=>{
+    DEMO.on=false;DEMO.data=null;PREVIEW=null;
+    try{Object.keys(WC.docs).forEach(k=>delete WC.docs[k]);if(typeof wcPersist==='function')wcPersist();}catch(e){}
+    try{await loadAll();toast('Back to your real data.');}catch(e){toast('Back to your real data. Refresh if anything looks off.');}
+  }
+});
 
 /*V45-JS-END*/
 init();
