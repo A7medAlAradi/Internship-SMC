@@ -1063,7 +1063,7 @@ function cleanMobile(raw){
   return{phone:pick,flag:pick?'Not an 8-digit number, please check':'No number'};
 }
 
-const APP_VERSION='4.24';
+const APP_VERSION='4.26';
 
 /* the groups a part-time intern rotates with (one row per group in the sheet) */
 function groupsOf(it){
@@ -1964,7 +1964,7 @@ function viewOncall(){
   const fair='<section class="panel"><h2>Who has done what in '+fmtYm(ym)+'</h2><p class="hint" style="margin:0 0 8px">Sorted with the lightest load first, to keep the rota fair. Totals count every rota the intern is on this month.</p>'+(sh.length?'<div class="scroll" style="max-height:340px"><table class="tbl"><thead><tr><th>Intern</th><th>Here</th><th>All rotas</th><th>Weekend and holiday</th><th>Last call before this month</th></tr></thead><tbody>'+sh.map(x=>{
     const split=entryAt(x.it,ym)&&entryAt(x.it,ym).dept==='SSS',wkLim=split?CFG.wkHalfWarn*2:CFG.wkMonthWarn,max=split?limsFor(unit,ym).half*2:limsFor(unit,ym).month;
     return'<tr><td>'+internLink(x.it.id)+'</td><td>'+x.here+'</td><td>'+x.total+' <span class="muted small">of '+max+'</span>'+(x.total>=max?' <span class="tag mute">full</span>':'')+'</td><td>'+x.wk+(x.wk>wkLim?' <span class="tag warn">over</span>':'')+'</td><td class="small">'+lastCallText(x.it.id,ym)+'</td></tr>';}).join('')+'</tbody></table></div>':'<p class="muted" style="margin:0">No interns are placed here this month.</p>')+'</section>';
-  return head(e.role==='intern'?'On-call':'On-call rota',esc(UNIT_NAME[unit])+' rota. '+esc(ROTA_HELP[unit]||'')+'.'+(edit?'':' You can view this rota but not change it.')+(e.role!=='intern'?' You can also fill it in on the “'+esc(ROTA_TAB[unit]||'')+'” tab of the Google Sheet.':''),(e.role!=='intern'&&editableRotas().length)?'<button class="btn" data-act="rota-import">Import from Excel</button>':'')+tabs+nav+
+  return head(e.role==='intern'?'On-call':'On-call rota',esc(UNIT_NAME[unit])+' rota. '+esc(ROTA_HELP[unit]||'')+'.'+(edit?'':' You can view this rota but not change it.')+(e.role!=='intern'?' You can also fill it in on the “'+esc(ROTA_TAB[unit]||'')+'” tab of the Google Sheet.':''),(e.role!=='intern'&&editableRotas().length)?'<button class="btn" data-act="rota-import">Import a rota</button>':'')+tabs+nav+
   '<div class="cols" style="grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr)"><div><div class="cal">'+cells+'</div><p class="hint">Friday, Saturday and flagged holidays are shaded. A split surgical month changes placement the day after the first half ends (set in Setup).</p></div><div>'+panel+'</div></div>'+(e.role==='intern'?'':'<div style="margin-top:16px">'+fair+'</div>');
 }
 function dayPanel(unit,date,edit){
@@ -2272,8 +2272,8 @@ function editableRotas(){return ONCALL_UNITS.filter(canRota);}
 function openRotaImport(){
   const rotas=editableRotas();if(!rotas.length)return;
   RI={raw:null,notes:[],rota:ONCALL_UNITS.includes(UI.ocUnit)&&canRota(UI.ocUnit)?UI.ocUnit:rotas[0],mode:'add',file:''};
-  openModal('<h2>Import a rota from Excel</h2>'+
-    '<p class="hint" style="margin-top:0">Upload an Excel (.xlsx) or CSV file with a <b>Date</b> column and the intern names in the other columns (one name per cell, or several in a cell separated by “;”). Optional columns: <b>Needed</b> and <b>Rota</b>. A workbook can have one sheet per rota, named like the rota (Medical, Surgical and so on). Nothing is saved until you press Import.</p>'+
+  openModal('<h2>Import a rota from a file</h2>'+
+    '<p class="hint" style="margin-top:0">Upload an Excel (.xlsx), CSV or PDF file with a <b>Date</b> column and the intern names in the other columns (one name per cell, or several in a cell separated by “;”). Optional columns: <b>Needed</b> and <b>Rota</b>. A workbook can have one sheet per rota, named like the rota (Medical, Surgical and so on). Nothing is saved until you press Import.</p>'+
     '<div class="grid2"><div><label for="ri-rota">Rota for rows that don’t say which</label><select id="ri-rota" style="width:100%">'+rotas.map(r=>'<option value="'+r+'"'+(r===RI.rota?' selected':'')+'>'+esc(UNIT_NAME[r])+'</option>').join('')+'</select></div>'+
     '<div><label>If a day already has people</label><label class="inline" style="display:flex;margin:6px 0"><input type="radio" name="ri-mode" value="add" checked>Add to them</label><label class="inline" style="display:flex;margin:6px 0"><input type="radio" name="ri-mode" value="replace">Replace them with the file</label></div></div>'+
     '<label for="ri-file">File</label><input type="file" id="ri-file" accept=".xlsx,.xls,.csv,.tsv,.txt">'+
@@ -2522,7 +2522,7 @@ function viewOncall0(){
   if(!UI.ocUnit||!ocUnits().includes(UI.ocUnit))UI.ocUnit=defaultOcUnit();
   if(UI._lastOc!==UI.ocUnit){UI._lastOc=UI.ocUnit;UI.ocDay=null;}
   const unit=UI.ocUnit,ym=UI.ocYm||(UI.ocYm=ymOf(todayStr())),edit=canOc(unit);
-  const imp=(e.role!=='intern'&&editableRotas().length)?'<button class="btn" data-act="rota-import">Import from Excel</button>':'';
+  const imp=(e.role!=='intern'&&editableRotas().length)?'<button class="btn" data-act="rota-import">Import a rota</button>':'';
   if(unit==='EMERGENCY')return emergencyView(ym,edit,imp);
   const sub=esc(ocName(unit))+' rota. '+esc(ROTA_HELP[unit]||'')+'.'+(edit?'':' You can view this rota but not change it.')+(e.role!=='intern'?' You can also fill it in on the “'+esc(ROTA_TAB[unit]||'')+'” tab of the Google Sheet.':'');
   const n=dim(ym),lead=dow(ym+'-01'),mine=e.internId,sur=unit==='SURGICAL';
@@ -3992,6 +3992,20 @@ document.addEventListener('change',ev=>{const t=ev.target;if(!t||!t.dataset||t.d
 /* ===================== version 4.7 additions ===================== */
 /* ---------- change log (Training, Setup page) ---------- */
 const CHANGELOG=[
+ {v:'4.26',t:'Import a rota or an allocation sheet from a PDF',items:[
+  'Every upload that took an Excel file or a CSV now takes a PDF as well: the rota import, the allocation sheet and the sheet of interns. The words are read out of the PDF and laid back out as rows and columns.',
+  'It needs a PDF with real text in it. A scan or a photo saved as a PDF holds only a picture, and the app says so instead of failing quietly.',
+  'A page that names its month, such as \u201cAug 2026 interns oncalls\u201d, goes into that month. A short month name is read now, so a file with twelve months no longer lands all of them in the month on screen. This fixes Excel files too.',
+  'A firm or a unit written once at the top of a block in an allocation sheet now carries down the rows below it, instead of every row being skipped with \u201cNo firm given\u201d.',
+  'The exported allocation sheet fills in the subspecialty for our own interns, which it used to leave blank.']},
+ {v:'4.25',t:'AMH and INH schedules, and a months-only re-import',items:[
+  'Uploading a sheet now reads the way AMH and INH write their months. A month marked SMC becomes a real rotation with us; a month at their own hospital is left empty, so it holds no slot in our allocation, on-call or counts.',
+  'The spellings the sheets use are tidied up on the way in (Nuero, Nephro, Paeds Surgery, a doubled (SMC), a bracket left open), and “with 1 week Ophthal” becomes a real part of the month from the 23rd to the end.',
+  'Leave written into a rotation cell, such as “OBGY SMC (4-10 L)”, is added as approved leave.',
+  'The import keeps the detail it used to throw away: the subspecialty, a part month, and the General surgery firms.',
+  'A new choice when you upload: update the months only, and leave names, numbers and emails as they are. Rows that are not already on the board are skipped.',
+  'A month at a health centre is written LHC (\u201cIsa Town\u201d), and LHC (\u201cIsa Town\u201d) / Psych when psychiatry takes the other half.',
+  'Setup \u2192 Data can clear months that were imported before the app could read the visiting hospitals\u2019 wording.']},
  {v:'4.24',t:'Start month, group patterns, archive, export as a zip, intern record',items:[
   'Adding an intern asks for the start month (default: this month). The group pattern fills in the 12 months from there.',
   'Setup → Group patterns shows the calendar pattern of each group.',
@@ -4976,7 +4990,7 @@ function staffTableTab(unit,ym){
   const grp=[];cols.forEach(c=>{if(c.first)grp.push(c);});
   let h='';
   const other=edit&&dr.by&&dr.by!==E().name&&dr.updated&&Date.now()-dr.updated<600000?'<div class="note warn small">'+esc(dr.by)+' changed this draft a few minutes ago. If you both edit, the last one to save wins.</div>':'';
-  const bar='<div class="plbar noprint">'+(edit?'<span class="pill">Draft · interns see nothing until you press Save</span><button class="btn sm" data-act="od-undo"'+(hist.u.length?'':' disabled')+'>Undo</button><button class="btn sm" data-act="od-redo"'+(hist.r.length?'':' disabled')+'>Redo</button><span class="plsp"></span><button class="btn sm" data-act="od-discard">Discard draft</button><button class="btn pri" data-act="od-save"'+(chk.block.some(b=>b.msg!=='Already on this day.'&&!((dr.anyway||[]).includes(b.k+':'+b.i)))?' disabled title="Fix the blocked cells first"':'')+'>Save to the rota</button>':'<span class="muted small">Click Edit to change names. Nothing shows to interns until you save.</span><span class="plsp"></span><button class="btn sm" data-act="od-places" data-u="'+unit+'">Places</button><button class="btn sm" data-act="rota-import">Import from Excel</button><button class="btn sm" data-act="od-csv" data-u="'+unit+'">Download</button><button class="btn sm" data-act="od-print">Print / PDF</button><button class="btn pri" data-act="od-start" data-u="'+unit+'">Edit</button>')+'</div>';
+  const bar='<div class="plbar noprint">'+(edit?'<span class="pill">Draft · interns see nothing until you press Save</span><button class="btn sm" data-act="od-undo"'+(hist.u.length?'':' disabled')+'>Undo</button><button class="btn sm" data-act="od-redo"'+(hist.r.length?'':' disabled')+'>Redo</button><span class="plsp"></span><button class="btn sm" data-act="od-discard">Discard draft</button><button class="btn pri" data-act="od-save"'+(chk.block.some(b=>b.msg!=='Already on this day.'&&!((dr.anyway||[]).includes(b.k+':'+b.i)))?' disabled title="Fix the blocked cells first"':'')+'>Save to the rota</button>':'<span class="muted small">Click Edit to change names. Nothing shows to interns until you save.</span><span class="plsp"></span><button class="btn sm" data-act="od-places" data-u="'+unit+'">Places</button><button class="btn sm" data-act="rota-import">Import a rota</button><button class="btn sm" data-act="od-csv" data-u="'+unit+'">Download</button><button class="btn sm" data-act="od-print">Print / PDF</button><button class="btn pri" data-act="od-start" data-u="'+unit+'">Edit</button>')+'</div>';
   const items=[];chk.warn.forEach(w=>items.push('<li><b>'+esc(nmOf(w.i))+'</b> on '+(+w.k.slice(1))+': '+esc(w.msg)+'</li>'));
   chk.block.filter(b=>b.msg!=='Already on this day.').forEach(b=>items.push('<li class="bad"><b>'+esc(nmOf(b.i))+'</b> on '+(+b.k.slice(1))+': '+esc(b.msg)+'</li>'));
   const wbox=edit&&items.length?'<div class="plwarn noprint"><b>'+items.length+' thing'+(items.length>1?'s':'')+' to look at</b><ul>'+items.slice(0,10).join('')+(items.length>10?'<li>…and '+(items.length-10)+' more.</li>':'')+'</ul></div>':'';
@@ -5550,7 +5564,7 @@ function saPaint(){
 }
 function openSaImport(){
   SA={rows:null,notes:[],fix:{}};
-  openModal('<h2>Import allocation sheet</h2><p class="hint" style="margin-top:0">Upload the Surgical Department Interns sheet (.xlsx or CSV). Nothing changes until you press Apply. Interns outside the surgical allocation are skipped; leave notes like <b>L1-4</b> become approved annual leave.</p><input type="file" id="sa-file" accept=".xlsx,.xls,.csv,.tsv,.txt"><div id="sa-result"></div><div class="foot"><button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="sa-go" id="sa-go" disabled>Apply</button></div>',true);
+  openModal('<h2>Import allocation sheet</h2><p class="hint" style="margin-top:0">Upload the Surgical Department Interns sheet (.xlsx, CSV or PDF). Nothing changes until you press Apply. Interns outside the surgical allocation are skipped; leave notes like <b>L1-4</b> become approved annual leave.</p><input type="file" id="sa-file" accept=".xlsx,.xls,.csv,.tsv,.txt"><div id="sa-result"></div><div class="foot"><button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="sa-go" id="sa-go" disabled>Apply</button></div>',true);
 }
 async function saFile(file){
   try{const x=saParse(await readSheetFile(file));if(!x.ym){x.ym=UI.sgYm||ymOf(todayStr());x.half=1;}SA=Object.assign(SA,x);}
@@ -7688,7 +7702,7 @@ function setSecHtml(k){
   if(k==='access')return'<section class="panel"><h2>Who can sign in</h2><p class="small" style="margin:0">Only people listed in the Staff or Interns tab of your Google Sheet. Each person signs in with their contact number and personal access code. Use “Send access codes” on the Interns and Coordinators pages to hand them out. Training members are listed in the Staff tab with the role “training”.</p></section>'+(typeof featPanel==='function'?featPanel():'');
   if(k==='data'){
     const n=Object.keys(S.interns).length,sc=sampleCount();
-    return'<section class="panel"><h2>Export</h2><p class="hint" style="margin-top:0">One formatted Excel workbook laid out like the Google Sheet: Interns, On-call (a tab for each rota), Surgical rota, Logbooks, Coordinators, Requests, Holidays and Activity. Access codes are not included.</p><button class="btn pri" data-act="export-all">Export all data to Excel</button></section>'+
+    return'<section class="panel"><h2>Export</h2><p class="hint" style="margin-top:0">A zip file with a folder for each thing: the interns with their rotations, the rotation by group, an on-call rota for each department laid out like your own templates with one printable page per month, the allocation for each half of the month, leaves and balances, logbooks, coordinators, requests, holidays and the activity log. You choose what goes in and which months. Access codes are never included, and rota planner drafts are left out.'+
       (n===0?'<div class="note info" style="margin-top:14px"><b>The board is empty.</b> Add interns from the Interns page, or load sample data to try it out.<div style="margin-top:8px"><button class="btn sm" data-act="load-sample">Load sample data</button></div></div>':'')+
       (sc?'<section class="panel" style="margin-top:14px"><h2>Sample data</h2><p class="hint" style="margin-top:0">'+sc+' sample interns with their coordinators, requests and rotas are loaded.</p><button class="btn bad sm" data-act="clear-sample">Clear sample data</button></section>':'')+
       '<section class="panel dzone" style="margin-top:14px"><h2 style="color:var(--bad)">Clear all data</h2><p class="hint" style="margin-top:0">Deletes every intern, plan, on-call rota, request, logbook record and coordinator so you can start fresh. Training members, settings and holiday rules stay. An Excel backup downloads first, and you type a word to confirm.</p><button class="btn bad" data-act="clear-all">Clear all data…</button></section>';
@@ -9234,10 +9248,17 @@ function dxDoc(body){
 /* ---------- helpers ---------- */
 const mname=ym=>fmtYm(ym);
 const rtDept=d=>(BLOCK_NAME&&BLOCK_NAME[d])||UNIT_NAME[d]||d;
-function allocText(e,half){
+function allocText(e,half,it){
   if(!e)return'';
   if(e.dept==='GS'){const f=half===2?(e.fb||e.fa):e.fa;return f?'Firm '+f:'Firm not set';}
-  if(e.dept==='SSS')return e.vsub||e.sub||'';
+  if(e.dept==='SSS'){
+    if(e.vsub||e.sub)return e.vsub||e.sub;
+    /* an SMC intern's subspecialty lives on the surgery record, and which half
+       of the month it falls in depends on whether orthopedics comes first */
+    const sg=(it&&S.surgery[it.id])||{},sp=sg.spec||'';
+    if(!sp)return'';
+    return sg.orthFirst?(half===1?'Orthopedics':sp):(half===1?sp:'Orthopedics');
+  }
   if(e.dept==='MSS'||e.dept==='ELE')return e.sub||'';
   return'';
 }
@@ -9252,7 +9273,7 @@ function internRecordBytes(id){
   b+=dxH('1. Personal data')+dxTbl(null,[['Full name',it.name,'ID no.',idno],['Mobile',it.phone||'','Email',it.email||''],['Tag',affilOf(it),'Group',grpLabel(it.group||'')],['Start month',plan.length?mname(plan[0].ym):'','Last month',plan.length?mname(plan[plan.length-1].ym):'']],[1800,3150,1800,3150]);
   const fills=plan.map(e=>[null,GP_COL?(GP_COL[e.dept]||'').replace('#',''):null,null,null]);
   b+=dxH('2. Rotation plan')+dxTbl(['Month','Department','Subspecialty / elective','Status'],plan.map(e=>[mname(e.ym),rtDept(e.dept),e.sub||e.vsub||'',e.dept==='FROZEN'?'Frozen':(e.ym<cur?'Completed':(e.ym===cur?'Current':'Planned'))]),[2000,3400,3000,1500],fills);
-  const al=plan.filter(e=>e.dept!=='FROZEN'&&allocText(e,1)+allocText(e,2)!=='').map(e=>[mname(e.ym),rtDept(e.dept),allocText(e,1),allocText(e,2)]);
+  const al=plan.filter(e=>e.dept!=='FROZEN'&&allocText(e,1,it)+allocText(e,2,it)!=='').map(e=>[mname(e.ym),rtDept(e.dept),allocText(e,1,it),allocText(e,2,it)]);
   if(al.length)b+=dxH('3. Allocation (firm or unit, by half month)')+dxTbl(['Month','Department','1st half','2nd half'],al,[2000,3400,2250,2250]);
   const oc={};Object.values(S.oncall).forEach(d=>Object.keys(d.days||{}).forEach(k=>{if(((d.days[k]||{}).ids||[]).includes(id)){const date=d.ym+'-'+k.slice(1);(oc[d.ym+'|'+d.unit]=oc[d.ym+'|'+d.unit]||[]).push(date);}}));
   const orows=Object.keys(oc).sort().map(k=>{const [ym,u]=k.split('|'),ds=oc[k].sort();return[mname(ym),ocName(u),String(ds.length),String(ds.filter(isWkDay).length),ds.map(x=>Number(x.slice(8))).join(', ')];});
@@ -9317,10 +9338,10 @@ function exAllocSheet(cfg,ym,half){
   const hd=halfDay(ym),n=dim(ym),rng=half===1?'01-'+pad(hd):pad(hd+1)+'-'+pad(n),MS=fmtYm(ym).split(' ');
   const rows=[{h:24,cells:[{v:cfg.n+' Department Interns | '+rng+' / '+MS[0].slice(0,3)+' / '+MS[1],s:{b:true,sz:12,al:'center',bg:'#FFFFFF'},span:5}]}];let k=0,any=false;
   cfg.secs.forEach(([title,dept,col],si)=>{
-    const L=Object.values(S.interns).map(i=>({i,e:planOf(i,ym)})).filter(x=>x.e&&x.e.dept===dept).sort((a,b)=>allocText(a.e,half).localeCompare(allocText(b.e,half))||a.i.name.localeCompare(b.i.name));
+    const L=Object.values(S.interns).map(i=>({i,e:planOf(i,ym)})).filter(x=>x.e&&x.e.dept===dept).sort((a,b)=>allocText(a.e,half,a.i).localeCompare(allocText(b.e,half,b.i))||a.i.name.localeCompare(b.i.name));
     if(!L.length)return;any=true;
     rows.push({cells:[{v:title,s:{b:true,al:'center',bg:'#FFFFFF'},span:5}]},{cells:['No.','NAME','Notes','TEL',col||''].map(t=>({v:t,s:{al:'center',bg:'#FFFFFF'}}))});
-    let prev=null;L.forEach(x=>{k++;const u=allocText(x.e,half);rows.push({cells:[{v:k,s:{al:'center'}},{v:x.i.name,s:{al:'left'}},{v:x.e.note||'',s:{al:'left'}},{v:x.i.phone||'',s:{al:'center'}},{v:col&&u!==prev?u:'',s:{al:'center',b:true}}]});prev=u;});
+    let prev=null;L.forEach(x=>{k++;const u=allocText(x.e,half,x.i);rows.push({cells:[{v:k,s:{al:'center'}},{v:x.i.name,s:{al:'left'}},{v:x.e.note||'',s:{al:'left'}},{v:x.i.phone||'',s:{al:'center'}},{v:col&&u!==prev?u:'',s:{al:'center',b:true}}]});prev=u;});
   });
   return any?{portrait:1,onePage:1,name:(MS[0].slice(0,3)+' '+MS[1]+' '+rng).slice(0,31),tab:'#BDD7EE',freeze:{r:1,c:0},widths:[6,34,16,14,18],rows}:null;
 }
@@ -9380,6 +9401,692 @@ Object.assign(ACT,{
     dlBytes('SMC Internship export '+todayStr()+'.zip',xlZipB(files),MIME_Z);closeModal();toast(files.length+' files saved in one zip.');logEv('Exported data ('+files.length+' files)');
   }
 });
+
+/* ===== v4.25 AMH and INH schedules: read the visiting sheets properly =====
+   The visiting hospitals write their months in their own words. This file
+   translates a cell into the wording the app already understands, decides
+   whether the month is spent with us at all, and pulls out the leave markers. */
+
+/* ---------- vocabulary ---------- */
+const VIS_WORD=/\b(AMH|INH|A\.M\.H|I\.N\.H)\b/i;
+const VIS_SMC=/\bSMC\b|\bsalmaniya\b/i;
+const VIS_MEDSUB=[[/\bnuero\w*/i,'Neurology'],[/\bneurolog\w*/i,'Neurology'],[/\bneuro\b/i,'Neurology'],[/\bcardio\w*/i,'Cardiology'],[/\bnephro\w*/i,'Nephrology'],[/\bhaem\w*|\bhemat\w*/i,'Hematology & Oncology'],[/\bonco\w*/i,'Hematology & Oncology'],[/\bscd\b|sickle/i,'SCD'],[/\bpulmo\w*/i,'Pulmonology'],[/\bgastro\w*/i,'Gastroenterology'],[/\brespir\w*/i,'Pulmonology']];
+const VIS_SURGSUB=[[/\bneuro\w*/i,'Neurosurgery'],[/\bpaed\w*|\bpedia\w*/i,'Pediatric surgery'],[/\burolog\w*|\buro\b/i,'Urology'],[/\bvascular\b|\bvasc\b/i,'Vascular surgery'],[/\bplastic\w*/i,'Plastic surgery'],[/\bortho\w*/i,'Orthopedics'],[/\bent\b/i,'ENT'],[/\bophthal\w*|\bopthal\w*|\bopth\b/i,'Ophthalmology']];
+const VIS_GIM=/\bgen\w*\s*\/?\s*int\w*\s*med\w*|\bgeneral\s+medicine\b|\bg\.?\s*med\b|\bgim\b/i;
+const VIS_EXTRA=/\bwith\s*(\d{1,2})?\s*week[s]?\s*(ophthal\w*|opthal\w*|opth|ent)\b/i;
+const visSub=(t,list)=>{for(const[re,name]of list)if(re.test(t))return name;return'';};
+const visHC=t=>(CFG.healthCenters||[]).find(c=>new RegExp('\\b'+String(c).replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/\s+/g,'\\s+'),'i').test(t))||'';
+
+/* The day the extra week starts. The visiting hospitals run it to month end. */
+const VIS_EXTRA_FROM=23;
+
+/* ---------- translate one cell ---------- */
+/* Returns:
+     null                      not a visiting-style cell, let the normal parser handle it
+     {vis:true}                the month is spent at their own hospital, so we hold no slot
+     {text:'…', lv:[…]}        the same month written the way the app reads it          */
+function visCell(raw){
+  let t=String(raw==null?'':raw).replace(/\u00a0/g,' ').replace(/\s*\r?\n\s*/g,' ').replace(/\s+/g,' ').trim();
+  if(!t)return null;
+  const lv=[];
+  /* leave written inside the cell: (4-10 L) or (3 Sep L) */
+  t=t.replace(/\(\s*(\d{1,2})\s*[-–]\s*(\d{1,2})\s*L\s*\)/ig,(x,a,b)=>{lv.push({from:+a,to:+b});return' ';})
+     .replace(/\(\s*(\d{1,2})\s*[A-Za-z]{0,9}\s*L\s*\)/ig,(x,a)=>{lv.push({from:+a,to:+a});return' ';});
+  t=t.replace(/\s+/g,' ').trim();
+  const smc=VIS_SMC.test(t),own=VIS_WORD.test(t);
+  const hc=visHC(t),famMed=/\bfamily\s*med\w*\b|\bhealth\s*cent(er|re)\b|\bhc\b/i.test(t);
+
+  /* their own hospital: no allocation with us. This wins over everything below. */
+  if(own&&!smc)return{vis:true,lv};
+  /* a health centre month is ours even when the cell never says SMC */
+  if(!smc&&famMed){
+    const days=t.match(/(\d{1,2})\s*[-–]\s*(\d{1,2})/);
+    const psy=/\bpsych\w*|\bpsy\b/i.test(t);
+    let s='Elective (Family medicine'+(hc?': '+hc:'')+')'+(days?' from '+days[1]+' - '+days[2]:'');
+    if(psy)s+=' + Elective (Psychiatry) from '+((days?+days[2]:14)+1)+' - end';
+    return{text:s,lv};
+  }
+  if(!smc){
+    /* bare Ortho, and anything else with no marker, on a visiting sheet */
+    if(/^ortho\w*$/i.test(t))return{vis:true,lv};
+    return null;
+  }
+
+  /* --- from here the cell says SMC, so the month is ours --- */
+  let extra='';
+  t=t.replace(VIS_EXTRA,(x,n,what)=>{extra=/ent/i.test(what)?'ENT':'Ophthalmology';return' ';});
+  t=t.replace(/\s+/g,' ').trim();
+  /* tidy the typos the sheets carry */
+  t=t.replace(/\(\s*SMC\s*\)\s*\(\s*SMC\s*\)/ig,'(SMC)').replace(/\(\s*SMC\s*\)/ig,' SMC ').replace(/\s+/g,' ').trim();
+  const inner=((t.match(/\(([^)]*)\)/)||t.match(/\(([^)]*)$/)||[])[1]||'').trim();
+  const bare=t.replace(/\([^)]*\)/g,' ').replace(/\([^)]*$/,' ').replace(/\s+/g,' ').trim();
+  const days=t.match(/(\d{1,2})\s*[-–]\s*(\d{1,2})/);
+  const range=days?' from '+days[1]+' - '+days[2]:'';
+  let out='';
+  if(/^med\b|^medicine\b/i.test(bare)){
+    if(VIS_GIM.test(inner)||VIS_GIM.test(t))out='Med (General medicine)';
+    else{const s=visSub(inner||t,VIS_MEDSUB);out=s?'M.S ('+s+')':'Med';}
+  }else if(/^surg\w*\b|^sx\b|^general\s*surg/i.test(bare)){
+    const s=visSub(inner,VIS_SURGSUB);
+    out=s?'Surg SMC ('+s+')':'G. Surg';
+  }else if(/^emerg\w*|^a\/e\b|^ae\b/i.test(bare))out='A/E';
+  else if(/^ob\s*gy\w*|^obgy\w*|^gyn\w*/i.test(bare))out='Gyne';
+  else if(/^paed\w*|^ped\w*/i.test(bare))out='Ped';
+  else if(/^ortho\w*/i.test(bare))out='S.S (Orthopedics)';
+  else if(/^elective\b|^ele\b/i.test(bare)){const s=visSub(inner,VIS_SURGSUB)||visSub(inner,VIS_MEDSUB)||inner;out='Elective'+(s?' ('+s+')':'');}
+  else return null;
+
+  if(extra){
+    out+=range||' from 1 - '+(VIS_EXTRA_FROM-1);
+    out+=' + Elective ('+extra+') from '+VIS_EXTRA_FROM+' - end';
+  }else out+=range;
+  return{text:out,lv};
+}
+
+/* ---------- hook the translation into the parser ---------- */
+let VIS_LEAVE=[];           /* leave markers found while reading the current sheet */
+let VIS_YM='';              /* the month being read, so a leave marker gets its dates */
+(function(){
+  const _pmc=parseMonthCell;
+  parseMonthCell=function(raw){
+    const v=visCell(raw);
+    if(v){
+      (v.lv||[]).forEach(d=>{if(VIS_YM)VIS_LEAVE.push({ym:VIS_YM,from:d.from,to:d.to});});
+      if(v.vis)return null;                       /* at their own hospital: no entry at all */
+      return _pmc(v.text);
+    }
+    return _pmc(raw);
+  };
+  /* the base parser drops a Medicine unit into the note; keep it as the unit */
+  const _pp=parsePart;
+  parsePart=function(raw){
+    const p=_pp(raw);
+    if(p&&p.dept==='MED'&&!p.sub&&p.note){
+      const u=(CFG.medUnits||[]).find(x=>new RegExp('^'+String(x).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'$','i').test(p.note.trim()));
+      if(u){p.sub=u;delete p.note;}
+    }
+    return p;
+  };
+})();
+
+/* ---------- carry the extra month detail through the sheet import ---------- */
+/* The batch import used to keep only ym, dept, sub and note, so a part month,
+   a subspecialty or a firm was lost. Keep them. */
+const VIS_KEEP=['sub','vsub','spec','note','repeat','from','to','split','fa','fb','more','orthFirst'];
+
+/* ---------- a one-time clean-up for months imported before this version ---------- */
+function visStale(){
+  return Object.values(S.interns).filter(i=>{
+    const a=affilOf(i);if(a!=='AMH'&&a!=='INH')return false;
+    return (i.plan||[]).some(e=>e.dept==='OTHER');
+  });
+}
+async function visCleanup(){
+  const list=visStale();if(!list.length)return toast('Nothing to clean up.');
+  const n=list.reduce((s,i)=>s+i.plan.filter(e=>e.dept==='OTHER').length,0);
+  if(!await askConfirm('Clean up '+plural(n,'month')+'?','These months on '+plural(list.length,'AMH or INH intern')+' could not be read when they were imported, so they are sitting in our allocation as “Other rotation”. Clearing them puts those months back to “'+affilOf(list[0])+' rotation”, with no slot held with us. Their other months are not touched.','Clean up'))return;
+  for(const it of list){
+    await mut('interns',it.id,b=>{b.plan=(b.plan||[]).filter(e=>e.dept!=='OTHER');if(b.plan.length)b.startYm=b.plan[0].ym;return b;});
+  }
+  logEv('Cleared '+n+' unreadable months on '+list.length+' visiting interns');
+  scheduleRender();toast('Cleaned up '+plural(n,'month')+'.');
+}
+Object.assign(ACT,{'vis-cleanup':visCleanup});
+
+/* ===== v4.25b: sheet import — keep the month detail, rotations-only re-import,
+   leave written in the sheet, and the clean-up for months imported earlier ===== */
+
+analyzeBatch=function(rows){
+  VIS_LEAVE=[];VIS_YM='';
+  const fh=findHeader(rows);if(!fh)return null;
+  const {hi,H,col}=fh;
+  const mcols=[];H.forEach((h,i)=>{const m=MONS3.indexOf(h.slice(0,3).toLowerCase());if(m>=0&&/^[A-Za-z]/.test(h)&&i>col.name)mcols.push({i,m:m+1,y:(h.match(/(20\d\d)/)||[])[1]||''});});
+  if(mcols.length<3)return null;
+  const title=rows.slice(0,hi).map(r=>r.join(' ')).join(' '),ty=(title.match(/(20\d\d)/)||[])[1];
+  const y0=mcols[0].y||ty||intakeMonth().slice(0,4),ym0=y0+'-'+pad(mcols[0].m);
+  mcols.forEach((c,k)=>{c.ym=ymAdd(ym0,k);});
+  const issues=[],own=[],part=[];let group='';
+  for(let r=hi+1;r<rows.length;r++){
+    const row=rows[r],a=col.group>=0?String(row[col.group]==null?'':row[col.group]).trim():'';
+    const rawName=String(row[col.name]==null?'':row[col.name]);
+    if(/^group$/i.test(a)||/^name$/i.test(rawName.trim())){group='';continue;}
+    if(!rawName.trim())continue;
+    if(a)group=a.toLowerCase().replace(/^group\s*/,'');
+    const _lv0=VIS_LEAVE.length,cells=mcols.map(c=>{VIS_YM=c.ym;return parseMonthCell(row[c.i]);}),rowLv=VIS_LEAVE.slice(_lv0),entries=[];
+    cells.forEach((p,k)=>{if(!p)return;const e={ym:mcols[k].ym,dept:p.dept};VIS_KEEP.forEach(kk=>{if(p[kk]!==undefined&&p[kk]!==''&&p[kk]!==false)e[kk]=p[kk];});delete e.orthFirst;entries.push({e,orth:!!p.orthFirst});});
+    const first12=cells.slice(0,12).filter(Boolean).length;
+    (first12>=12?own:part).push({line:r+1,lv:rowLv,idno:col.idno>=0?String(row[col.idno]==null?'':row[col.idno]).trim():'',name:cleanName(rawName),tag:(col.tag>=0&&AFFIL.includes(String(row[col.tag]||'').trim().toUpperCase()))?String(row[col.tag]).trim().toUpperCase():affilFromName(rawName),mob:cleanMobile(row[col.mob]),email:col.email>=0?String(row[col.email]||'').trim().toLowerCase():'',group,entries});
+  }
+  const res={kind:'batch',ym0,own:[],ext:[],issues,rowsRead:own.length+part.length,partRows:part.length};
+  const existing={};Object.values(S.interns).forEach(i=>{const k=phoneKey(i.phone);if(k)existing[k]=i.id;});
+  const seen=new Set();res.updates=0;
+  own.forEach(x=>{
+    if(!GROUPS.includes(x.group)){issues.push({lvl:'skip',where:'Row '+x.line,name:x.name,msg:'The group “'+x.group+'” is not 1A, 1B, 1C, 2A, 2B or 2C.'});return;}
+    const k=phoneKey(x.mob.phone);
+    if(!x.name||!k){issues.push({lvl:'skip',where:'Row '+x.line,name:x.name,msg:'Name or mobile number is missing.'});return;}
+    if(seen.has(k)){issues.push({lvl:'skip',where:'Row '+x.line,name:x.name,msg:'This mobile number is used twice in the sheet.'});return;}
+    const plan=x.entries.map(y=>y.e),v=validatePlan(plan);
+    if(!v.ok){issues.push({lvl:'skip',where:'Row '+x.line,name:x.name,msg:'The 12 months break the pattern: '+v.errors[0]});return;}
+    seen.add(k);
+    if(x.mob.flag)issues.push({lvl:'warn',where:'Row '+x.line,name:x.name,msg:x.mob.flag+' ('+x.mob.phone+')'});
+    const sss=x.entries.find(y=>y.e.dept==='SSS');
+    if(existing[k])res.updates++;
+    res.own.push({updateId:existing[k]||'',lv:x.lv||[],name:x.name,phone:x.mob.phone,email:x.email,affil:(x.tag==='OLD'?'OLD':'SMC'),group:x.group,ver:planVersion({group:x.group,plan}),startYm:plan[0].ym,plan,orth:!!(sss&&sss.orth),idno:x.idno,line:x.line});
+  });
+  const people=[];
+  part.forEach(x=>{
+    const k=phoneKey(x.mob.phone);
+    let p=people.find(q=>(x.email&&q.email===x.email)||(k&&q.key===k));
+    if(!p){p={name:x.name,email:x.email,key:k,phone:x.mob.phone,flag:x.mob.flag,tag:x.tag,idno:'',lines:[],map:{}};people.push(p);}
+    if(!p.idno&&x.idno)p.idno=x.idno;p.lv=(p.lv||[]).concat(x.lv||[]);
+    if(!p.tag&&x.tag)p.tag=x.tag;p.lines.push(x.line);
+    x.entries.forEach(y=>{if(y.e.dept==='SSS'&&y.orth)p.orth=true;if(GROUPS.includes(x.group))y.e.g=x.group;const ex=p.map[y.e.ym];if(ex&&ex.dept!==y.e.dept)issues.push({lvl:'warn',where:'Row '+x.line,name:x.name,msg:'Two different rotations in '+fmtYm(y.e.ym)+'; the first was kept.'});else if(!ex)p.map[y.e.ym]=y.e;});
+  });
+  people.forEach(p=>{
+    if(!p.name||!p.key){issues.push({lvl:'skip',where:'Row '+p.lines[0],name:p.name,msg:'Name or mobile number is missing.'});return;}
+    if(seen.has(p.key)){issues.push({lvl:'skip',where:'Row '+p.lines[0],name:p.name,msg:'This mobile number is used by someone else in the sheet.'});return;}
+    seen.add(p.key);if(existing[p.key])res.updates++;
+    const plan=Object.values(p.map).sort((a,b)=>ymIdx(a.ym)-ymIdx(b.ym)),tag=p.tag||(/^\+966/.test(p.phone)?'KSA':'EXT');
+    if(p.flag)issues.push({lvl:'warn',where:'Row '+p.lines[0],name:p.name,msg:p.flag+' ('+p.phone+')'});
+    res.ext.push({updateId:existing[p.key]||'',lv:p.lv||[],name:p.name,phone:p.phone,email:p.email,affil:tag,startYm:plan.length?plan[0].ym:'',plan,rows:p.lines.length,orth:!!p.orth,idno:p.idno});
+  });
+  res.notes=[...res.own.concat(res.ext)].reduce((n,x)=>n+x.plan.filter(e=>e.note).length,0);
+  res.visLeave=VIS_LEAVE.slice();
+  return res;
+};
+/* ---------- import: rotations only, and the leave found in the sheet ---------- */
+runBatchUpload=async function(){
+  const B=UP.batch,upd=!$('up-update')||$('up-update').checked,rot=!!($('up-rotonly')&&$('up-rotonly').checked);
+  closeModal();
+  if(B.ym0!==CFG.intakeYm)await saveConfig(Object.assign({},S.config||{},{intakeYm:B.ym0}));
+  const items=[],surg=[],done=[];let added=0,updated=0,rotOnly=0,skipped=0,t=Date.now();
+  const add=(x,base)=>{
+    const old=x.updateId&&upd?S.interns[x.updateId]:null;
+    if(x.updateId&&!upd)return;
+    if(rot&&!old){skipped++;return;}                 /* rotations only: never make someone new */
+    const id=old?old.id:uid('i');
+    let doc;
+    if(old&&rot){                                    /* only the months change */
+      doc=Object.assign(strip(clone(old)),{startYm:x.startYm,plan:x.plan});rotOnly++;
+    }else{
+      doc=Object.assign({name:x.name,phone:x.phone,email:x.email,affil:x.affil,startYm:x.startYm,plan:x.plan,accessCode:old?old.accessCode:genCode(),createdAt:old?old.createdAt:t++,_idno:x.idno||''},base);
+      if(old)updated++;else added++;
+    }
+    items.push([id,doc]);done.push({id,lv:x.lv||[]});
+    if(x.orth)surg.push([id,{spec:old&&S.surgery[id]?S.surgery[id].spec||null:null,orthFirst:true}]);
+  };
+  B.own.forEach(x=>add(x,{group:x.group,ver:x.ver}));
+  B.ext.forEach(x=>add(x,{}));
+  await putMany('interns',items);
+  Object.values(S.interns).forEach(i=>{delete i._idno;});
+  if(surg.length)await putMany('surgery',surg);
+  const leaves=await visSaveLeave(done);
+  logEv('Imported the batch sheet: '+added+' new, '+(updated+rotOnly)+' updated'+(rot?' (months only)':'')+(leaves?', '+leaves+' leave records':''));
+  toast('Imported: '+added+' new and '+(updated+rotOnly)+' updated.'+(leaves?' '+plural(leaves,'leave record')+' added.':'')+(skipped?' '+skipped+' not already on the board were skipped.':''));
+};
+
+/* Leave written into a rotation cell, such as "OBGY SMC (4-10 L)". */
+async function visSaveLeave(done){
+  const rows=[];
+  done.forEach(d=>{
+    (d.lv||[]).forEach(x=>{
+      const n=dim(x.ym),from=x.ym+'-'+pad(Math.max(1,Math.min(n,x.from))),to=x.ym+'-'+pad(Math.max(1,Math.min(n,x.to||x.from)));
+      if(Object.values(S.requests).some(r=>r.type==='leave'&&r.internId===d.id&&r.from===from&&r.to===to))return;
+      rows.push([uid('r'),{type:'leave',kind:'annual',internId:d.id,from,to,status:'approved',reason:'From the rotation sheet',createdAt:Date.now(),steps:[{role:'training',by:(ME&&ME.name)||'',action:'approved',at:Date.now(),note:'Imported with the sheet'}]}]);
+    });
+  });
+  if(!rows.length)return 0;
+  await putMany('requests',rows);
+  return rows.length;
+}
+
+/* ---------- the two extra choices on the import screen ---------- */
+(function(){
+  const _pu=paintUpload;
+  paintUpload=function(){
+    _pu.apply(this,arguments);
+    const B=UP.batch;if(!B)return;
+    if($('up-rotonly'))return;
+    const file=$('up-file');if(!file)return;
+    const anchor=document.querySelector('label[for="up-file"]')||file;
+    const vis=B.ext.filter(x=>x.affil==='AMH'||x.affil==='INH').length;
+    const d=document.createElement('div');
+    d.innerHTML='<label class="inline"><input type="checkbox" id="up-rotonly"> Update the months only, and leave names, numbers and emails as they are</label>'+
+      '<p class="hint" style="margin:2px 0 0">Tick this when you are only fixing rotations. '+(B.updates?plural(B.updates,'row')+' in this sheet match someone already on the board.':'No row in this sheet matches anyone already on the board, so nothing would be imported.')+'</p>'+
+      (vis?'<p class="hint" style="margin:4px 0 0"><b>'+plural(vis,'AMH or INH intern')+'</b>: only the months marked SMC are taken. Their own hospital’s months are left empty, so they hold no slot with us.</p>':'')+
+      (B.visLeave&&B.visLeave.length?'<p class="hint" style="margin:4px 0 0"><b>'+plural(B.visLeave.length,'leave marked in the sheet')+'</b> will be added as approved leave.</p>':'');
+    anchor.parentElement.insertBefore(d,anchor);
+  };
+})();
+
+/* ---------- Setup → Data: clean up months imported before this version ---------- */
+(function(){
+  const _ss=setSecHtml;
+  setSecHtml=function(k){
+    let h=_ss(k);
+    if(k==='data'&&isTr()){
+      const n=visStale().length;
+      h+='<section class="panel" style="margin-top:14px"><h2>Months that could not be read</h2>'+
+        (n?'<p class="hint" style="margin-top:0"><b>'+plural(n,'AMH or INH intern')+'</b> has months that were imported before the app could read the visiting hospitals’ wording. They are sitting in our allocation as “Other rotation”. Clearing them puts those months back to the visiting hospital, so no slot is held with us. The best fix is to upload the sheet again with “Update the months only” ticked; use this if the intern is not in the sheet.</p><button class="btn" data-act="vis-cleanup">Clean up these months</button>'
+           :'<p class="hint" style="margin-top:0">Nothing to clean up. Every AMH and INH intern’s months were read properly.</p>')+'</section>';
+    }
+    return h;
+  };
+})();
+
+/* ===== v4.25c: how a health centre month is written =====
+   A month spent at a health centre is written LHC ("Isa Town"), and when
+   psychiatry takes the other half of the same month, LHC ("Isa Town") / Psych,
+   in the order the two halves actually run. */
+const LHC_RE=/^family\s*medicine\s*(?::\s*(.+))?$/i;
+const isLHC=p=>!!(p&&p.dept==='ELE'&&LHC_RE.test(String(p.sub||'').trim()));
+const isPsy=p=>!!(p&&p.dept==='ELE'&&/^psych\w*/i.test(String(p.sub||'').trim()));
+function lhcText(p){
+  const m=LHC_RE.exec(String(p.sub||'').trim()),c=(m&&m[1]||'').trim();
+  return'LHC'+(c?' ("'+c+'")':'');
+}
+(function(){
+  const _sp=shPart;
+  shPart=function(it,p,main){
+    if(isLHC(p)){let t=lhcText(p);if(p.from||p.to)t+=' '+(p.from||1)+'–'+(p.to||'end');return t;}
+    return _sp.apply(this,arguments);
+  };
+  const _sc=shCell;
+  shCell=function(it,e,m){
+    const r=_sc.apply(this,arguments);
+    if(!e)return r;
+    const parts=entryParts(e);
+    if(parts.length===2&&((isLHC(parts[0])&&isPsy(parts[1]))||(isPsy(parts[0])&&isLHC(parts[1]))))
+      r.t=parts.map(p=>isLHC(p)?lhcText(p):'Psych').join(' / ')+(e.repeat?'*':'');
+    return r;
+  };
+  /* the rotation-by-group sheet in the export: use the same wording as the app */
+  if(typeof exRotGroups==='function'){
+    const _er=exRotGroups;
+    exRotGroups=function(){
+      const out=_er.apply(this,arguments);
+      try{
+        const months=[...new Set(Object.values(S.interns).flatMap(i=>(i.plan||[]).map(e=>e.ym)))].sort();
+        const keys=[...new Set(Object.values(S.interns).map(shGroupKey))].sort();
+        keys.forEach((g,gi)=>{
+          const sh=out[gi];if(!sh)return;
+          const L=Object.values(S.interns).filter(i=>shGroupKey(i)===g).sort((a,b)=>a.name.localeCompare(b.name));
+          L.forEach((it,ri)=>{
+            const row=sh.rows&&sh.rows[ri+1];if(!row)return;
+            months.forEach((m,mi)=>{
+              const cell=row.cells&&row.cells[mi+2];if(!cell)return;
+              const c=shCell(it,planOf(it,m),m);cell.v=c.t||'';
+            });
+          });
+        });
+      }catch(e){}
+      return out;
+    };
+  }
+})();
+
+/* ===== v4.26 reading a PDF =====
+   Rotas and allocation sheets often arrive as a PDF. This reads the text out of
+   one and lays it back out as rows and columns, so every import that already
+   takes an Excel file takes a PDF too. It needs a PDF with real text in it:
+   a scan or a photo turned into a PDF holds only a picture and cannot be read. */
+
+/* ---------- bytes ---------- */
+function pdfL1(u8){let s='',n=u8.length;for(let i=0;i<n;i+=8192)s+=String.fromCharCode.apply(null,u8.subarray(i,Math.min(n,i+8192)));return s;}
+async function pdfInflate(bytes){
+  try{const ds=new DecompressionStream('deflate'),w=ds.writable.getWriter();w.write(bytes);w.close();
+    return new Uint8Array(await new Response(ds.readable).arrayBuffer());}
+  catch(e){try{return await inflateRaw(bytes.subarray(2));}catch(e2){return null;}}
+}
+
+/* ---------- objects ---------- */
+/* The cross-reference table is skipped on purpose: scanning for the objects
+   themselves copes with files that have been edited or joined together. */
+function pdfObjects(s){
+  const map={},re=/(\d+)\s+(\d+)\s+obj\b/g;let m;
+  while((m=re.exec(s))){
+    const num=+m[1],start=m.index+m[0].length;
+    let end=s.indexOf('endobj',start);if(end<0)end=s.length;
+    const body=s.slice(start,end);
+    const si=body.indexOf('stream');
+    let dict=body,sa=-1,sb=-1;
+    if(si>=0){
+      dict=body.slice(0,si);
+      let p=si+6;if(s[start+p]==='\r')p++;if(s[start+p]==='\n')p++;
+      sa=start+p;
+      const ei=body.indexOf('endstream',si);
+      sb=ei<0?end:start+ei;
+      while(sb>sa&&(s[sb-1]==='\n'||s[sb-1]==='\r'))sb--;
+    }
+    map[num]={dict,sa,sb};
+  }
+  return map;
+}
+const pdfRef=(d,key)=>{const m=new RegExp('\\/'+key+'\\s+(\\d+)\\s+\\d+\\s+R').exec(d||'');return m?+m[1]:0;};
+const pdfName=(d,key)=>{const m=new RegExp('\\/'+key+'\\s*\\/([A-Za-z0-9#+-]+)').exec(d||'');return m?m[1]:'';};
+async function pdfStream(objs,num,s,u8){
+  const o=objs[num];if(!o||o.sa<0)return'';
+  const raw=u8.subarray(o.sa,o.sb);
+  if(/\/FlateDecode/.test(o.dict)){const d=await pdfInflate(raw);return d?pdfL1(d):'';}
+  return pdfL1(raw);
+}
+
+/* ---------- /ToUnicode, so the characters come out right ---------- */
+function pdfCMap(txt){
+  const map={};let m;
+  const bc=/beginbfchar([\s\S]*?)endbfchar/g;
+  while((m=bc.exec(txt))){
+    const re=/<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>/g;let p;
+    while((p=re.exec(m[1])))map[parseInt(p[1],16)]=pdfHexStr(p[2]);
+  }
+  const br=/beginbfrange([\s\S]*?)endbfrange/g;
+  while((m=br.exec(txt))){
+    const re=/<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*(<([0-9A-Fa-f]+)>|\[([\s\S]*?)\])/g;let p;
+    while((p=re.exec(m[1]))){
+      const a=parseInt(p[1],16),b=parseInt(p[2],16);
+      if(p[4]!==undefined){const base=parseInt(p[4],16);for(let c=a;c<=b&&c-a<4096;c++)map[c]=String.fromCodePoint(base+(c-a));}
+      else{const list=p[5].match(/<([0-9A-Fa-f]+)>/g)||[];list.forEach((h,i)=>{map[a+i]=pdfHexStr(h.slice(1,-1));});}
+    }
+  }
+  return map;
+}
+function pdfHexStr(h){
+  let out='';for(let i=0;i+3<h.length+1;i+=4){const v=parseInt(h.substr(i,4),16);if(!isNaN(v))out+=String.fromCodePoint(v);}
+  return out||String.fromCodePoint(parseInt(h,16)||32);
+}
+
+/* ---------- content stream: the text and where it sits ---------- */
+function pdfUnescape(str){
+  let out='';
+  for(let i=0;i<str.length;i++){
+    let c=str[i];
+    if(c==='\\'){
+      const n=str[++i];
+      if(n==='n')out+='\n';else if(n==='r')out+='\r';else if(n==='t')out+='\t';
+      else if(n==='b'||n==='f')out+=' ';
+      else if(n>='0'&&n<='7'){let o=n;while(o.length<3&&str[i+1]>='0'&&str[i+1]<='7')o+=str[++i];out+=String.fromCharCode(parseInt(o,8));}
+      else if(n==='\n'||n==='\r'){if(n==='\r'&&str[i+1]==='\n')i++;}
+      else out+=n;
+    }else out+=c;
+  }
+  return out;
+}
+const PDF_MAC={0xD0:'\u2013',0xD1:'\u2014',0xD2:'\u201C',0xD3:'\u201D',0xD4:'\u2018',0xD5:'\u2019',0xA5:'\u2022',0xC9:'\u2026'};
+function pdfDecode(raw,font){
+  if(font&&font.mac&&!font.two&&!(font.map&&Object.keys(font.map).length)){let o='';for(let i=0;i<raw.length;i++){const c=raw.charCodeAt(i);o+=PDF_MAC[c]||raw[i];}return o;}
+  if(!font||!font.two){
+    if(font&&font.map&&Object.keys(font.map).length){let o='';for(let i=0;i<raw.length;i++)o+=font.map[raw.charCodeAt(i)]!==undefined?font.map[raw.charCodeAt(i)]:raw[i];return o;}
+    return raw;
+  }
+  let o='';
+  for(let i=0;i+1<raw.length;i+=2){
+    const c=(raw.charCodeAt(i)<<8)|raw.charCodeAt(i+1);
+    o+=font.map&&font.map[c]!==undefined?font.map[c]:(c>31&&c<0xFFFE?String.fromCodePoint(c):'');
+  }
+  return o;
+}
+function pdfTextItems(content,fonts){
+  const items=[];
+  let tm=[1,0,0,1,0,0],tlm=tm.slice(),cm=[1,0,0,1,0,0],leading=0,font=null,size=10,inText=false;
+  const stack=[];
+  const mul=(a,b)=>[a[0]*b[0]+a[1]*b[2],a[0]*b[1]+a[1]*b[3],a[2]*b[0]+a[3]*b[2],a[2]*b[1]+a[3]*b[3],a[4]*b[0]+a[5]*b[2]+b[4],a[4]*b[1]+a[5]*b[3]+b[5]];
+  /* operands, then the operator that uses them */
+  const re=/\((?:\\.|[^\\()]|\((?:\\.|[^\\()])*\))*\)|<[0-9A-Fa-f\s]*>|\[|\]|\/[^\s/<>\[\]()]+|[-+]?[\d.]+|[A-Za-z'"*]+/g;
+  let m,ops=[],arr=null;
+  const push=(s)=>{
+    if(!s)return;
+    const t=pdfDecode(s,font);
+    if(!t.trim())return;
+    const p=mul(tm,cm);
+    items.push({x:p[4],y:p[5],s:t,size:Math.abs(size*(tm[3]||1))});
+  };
+  const adv=(w)=>{tm=mul([1,0,0,1,w,0],tm);};
+  while((m=re.exec(content))){
+    const tk=m[0];
+    if(tk==='['){arr=[];continue;}
+    if(tk===']'){ops.push(arr||[]);arr=null;continue;}
+    if(tk[0]==='('||tk[0]==='<'){
+      const v=tk[0]==='('?pdfUnescape(tk.slice(1,-1)):pdfHexRaw(tk.slice(1,-1));
+      if(arr)arr.push({s:v});else ops.push({s:v});continue;
+    }
+    if(tk[0]==='/'){ops.push(tk.slice(1));continue;}
+    if(/^[-+]?[\d.]+$/.test(tk)){const n=parseFloat(tk);if(arr)arr.push(n);else ops.push(n);continue;}
+    /* an operator */
+    const o=ops;ops=[];
+    switch(tk){
+      case'q':stack.push(cm.slice());break;
+      case'Q':cm=stack.pop()||[1,0,0,1,0,0];break;
+      case'cm':if(o.length>=6)cm=mul([o[0],o[1],o[2],o[3],o[4],o[5]],cm);break;
+      case'BT':inText=true;tm=[1,0,0,1,0,0];tlm=tm.slice();break;
+      case'ET':inText=false;break;
+      case'Tf':font=fonts[o[0]]||null;size=typeof o[1]==='number'?o[1]:size;break;
+      case'TL':leading=o[0]||0;break;
+      case'Td':tlm=mul([1,0,0,1,o[0]||0,o[1]||0],tlm);tm=tlm.slice();break;
+      case'TD':leading=-(o[1]||0);tlm=mul([1,0,0,1,o[0]||0,o[1]||0],tlm);tm=tlm.slice();break;
+      case'Tm':if(o.length>=6){tlm=[o[0],o[1],o[2],o[3],o[4],o[5]];tm=tlm.slice();}break;
+      case'T*':tlm=mul([1,0,0,1,0,-leading],tlm);tm=tlm.slice();break;
+      case'Tj':push(o[0]&&o[0].s);break;
+      case"'":tlm=mul([1,0,0,1,0,-leading],tlm);tm=tlm.slice();push(o[0]&&o[0].s);break;
+      case'"':tlm=mul([1,0,0,1,0,-leading],tlm);tm=tlm.slice();push(o[2]&&o[2].s);break;
+      case'TJ':{
+        const a=o[0];if(!Array.isArray(a))break;
+        let txt='';
+        a.forEach(x=>{
+          if(typeof x==='number'){if(x<-120)txt+=' ';}
+          else if(x&&x.s!==undefined)txt+=pdfDecode(x.s,font);
+        });
+        if(txt.trim()){const p=mul(tm,cm);items.push({x:p[4],y:p[5],s:txt,size:Math.abs(size*(tm[3]||1))});}
+        break;
+      }
+      default:break;
+    }
+  }
+  return items;
+}
+function pdfHexRaw(h){
+  const c=h.replace(/\s+/g,'');let o='';
+  for(let i=0;i<c.length;i+=2)o+=String.fromCharCode(parseInt((c.substr(i,2)+'0').slice(0,2),16)||0);
+  return o;
+}
+
+/* ---------- put the text back into rows and columns ---------- */
+function pdfRows(items){
+  if(!items.length)return[];
+  const avg=items.reduce((s,i)=>s+(i.size||10),0)/items.length,tol=Math.max(2,avg*0.45);
+  const wOf=it=>Math.max(1,(it.size||avg)*0.5*String(it.s).length);
+  /* 1. lines: text sitting at the same height */
+  const lines=[];
+  items.slice().sort((a,b)=>b.y-a.y||a.x-b.x).forEach(it=>{
+    const l=lines.find(l=>Math.abs(l.y-it.y)<=tol);
+    if(l){l.items.push(it);l.y=(l.y*l.items.length+it.y)/(l.items.length+1);}
+    else lines.push({y:it.y,items:[it]});
+  });
+  /* 2. cells: words close together on a line belong to the same cell */
+  lines.forEach(l=>{
+    l.items.sort((a,b)=>a.x-b.x);
+    const cells=[];
+    l.items.forEach(it=>{
+      const last=cells[cells.length-1];
+      const gap=last?it.x-(last.x+last.w):1e9;
+      if(last&&gap<(it.size||avg)*0.55){last.s+=(gap>(it.size||avg)*0.12?' ':'')+it.s;last.w=it.x+wOf(it)-last.x;}
+      else cells.push({x:it.x,w:wOf(it),s:String(it.s),size:it.size||avg});
+    });
+    cells.forEach(c=>{c.s=c.s.replace(/\s+/g,' ').trim();});
+    l.cells=cells.filter(c=>c.s);
+  });
+  /* 3. columns: cells whose spans overlap are the same column. A cell wider than
+        a third of the page is a title or a merged heading, so it sets no column. */
+  const all=[].concat.apply([],lines.map(l=>l.cells));
+  if(!all.length)return[];
+  const left=Math.min.apply(null,all.map(c=>c.x)),right=Math.max.apply(null,all.map(c=>c.x+c.w));
+  const wide=(right-left)/3;
+  const bands=[];
+  all.filter(c=>c.w<=wide).sort((a,b)=>a.x-b.x).forEach(c=>{
+    const b=bands[bands.length-1];
+    if(b&&c.x<b.hi+Math.max(2,avg*0.3)){b.hi=Math.max(b.hi,c.x+c.w);b.n++;}
+    else bands.push({lo:c.x,hi:c.x+c.w,n:1});
+  });
+  if(!bands.length)bands.push({lo:left,hi:right,n:1});
+  const colOf=c=>{
+    const mid=c.x+c.w/2;
+    let best=0,score=-1e9;
+    bands.forEach((b,i)=>{
+      const ov=Math.min(c.x+c.w,b.hi)-Math.max(c.x,b.lo);
+      const sc=ov>0?ov:-Math.min(Math.abs(mid-b.lo),Math.abs(mid-b.hi));
+      if(sc>score){score=sc;best=i;}
+    });
+    return best;
+  };
+  return lines.map(l=>{
+    const row=[];
+    l.cells.forEach(c=>{let i=colOf(c);while(row[i]!==undefined&&i<bands.length+8)i++;row[i]=c.s;});
+    for(let i=0;i<row.length;i++)if(row[i]===undefined)row[i]='';
+    return row;
+  }).filter(r=>r.some(c=>String(c).trim()));
+}
+
+/* A page that names its month is given that name, so the importers treat it
+   like a sheet tab called "Aug 26" and put the days in the right month. */
+const PDF_MON=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+function pdfPageName(rows,i){
+  const head=rows.slice(0,4).map(r=>r.join(' ')).join(' ');
+  const m=/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?,?\s*(20\d\d|'?\d\d)\b/i.exec(head);
+  if(m){
+    let y=m[2].replace(/'/,'');if(y.length===4)y=y.slice(2);
+    return m[1][0].toUpperCase()+m[1].slice(1).toLowerCase()+' '+y;
+  }
+  return'Page '+(i+1);
+}
+
+/* ---------- the whole file ---------- */
+async function readPdf(buf){
+  const u8=new Uint8Array(buf),s=pdfL1(u8);
+  if(!/^%PDF-/.test(s.slice(0,1024)))throw new Error('That file is not a PDF.');
+  const objs=pdfObjects(s);
+  /* pages, in the order they appear */
+  const pages=[];
+  Object.keys(objs).map(Number).sort((a,b)=>a-b).forEach(n=>{if(/\/Type\s*\/Page[^s]/.test(objs[n].dict))pages.push(n);});
+  const out=[];
+  const fontCache={};
+  const loadFonts=async dict=>{
+    const fonts={};
+    const fm=/\/Font\s*<<([\s\S]*?)>>/.exec(dict||'');
+    let src=fm?fm[1]:'';
+    if(!src){const rn=pdfRef(dict,'Resources');if(rn&&objs[rn]){const f2=/\/Font\s*<<([\s\S]*?)>>/.exec(objs[rn].dict);if(f2)src=f2[1];else{const fr=pdfRef(objs[rn].dict,'Font');if(fr&&objs[fr])src=objs[fr].dict;}}}
+    const re=/\/([^\s/]+)\s+(\d+)\s+\d+\s+R/g;let m;
+    while((m=re.exec(src))){
+      const key=m[1],num=+m[2];
+      if(!fontCache[num]){
+        const fd=objs[num]?objs[num].dict:'';
+        const two=/\/Subtype\s*\/Type0/.test(fd);
+        const mac=/\/MacRomanEncoding/.test(fd);
+        const tu=pdfRef(fd,'ToUnicode');
+        let map={};
+        if(tu){const txt=await pdfStream(objs,tu,s,u8);if(txt)map=pdfCMap(txt);}
+        fontCache[num]={two,map,mac};
+      }
+      fonts[key]=fontCache[num];
+    }
+    return fonts;
+  };
+  for(let i=0;i<pages.length;i++){
+    const pd=objs[pages[i]].dict;
+    let nums=[];
+    const one=pdfRef(pd,'Contents');
+    if(one)nums=[one];
+    else{const arr=/\/Contents\s*\[([^\]]*)\]/.exec(pd);if(arr)nums=(arr[1].match(/(\d+)\s+\d+\s+R/g)||[]).map(x=>+/(\d+)/.exec(x)[1]);}
+    let content='';
+    for(const n of nums)content+=await pdfStream(objs,n,s,u8)+'\n';
+    if(!content.trim())continue;
+    const fonts=await loadFonts(pd);
+    const rows=pdfRows(pdfTextItems(content,fonts));
+    if(rows.length)out.push({name:pdfPageName(rows,i),rows});
+  }
+  if(!out.length)throw new Error('No text could be found in that PDF. If it is a scan or a photo, the words are only a picture, so please upload the Excel file or a CSV instead.');
+  return out;
+}
+
+/* ---------- let every import take a PDF ---------- */
+(function(){
+  const _rsf=readSheetFile;
+  readSheetFile=async function(file){
+    const name=file.name||'';
+    if(/\.pdf$/i.test(name)||/pdf/.test(file.type||'')){
+      if(typeof DecompressionStream==='undefined')throw new Error('This browser can’t read PDF files. Upload the Excel file or a CSV instead.');
+      return await readPdf(await file.arrayBuffer());
+    }
+    return await _rsf.apply(this,arguments);
+  };
+  /* every picker that takes a sheet takes a PDF as well, and the wording says so */
+  const addPdf=root=>{
+    const fix=el=>{const a=el.getAttribute('accept')||'';if(/\.xlsx|\.csv/i.test(a)&&!/pdf/i.test(a))el.setAttribute('accept',a+',.pdf');};
+    if(root.tagName==='INPUT'&&root.type==='file')fix(root);
+    if(root.querySelectorAll)root.querySelectorAll('input[type=file]').forEach(fix);
+  };
+  const fixWords=root=>{
+    if(!root.querySelectorAll)return;
+    root.querySelectorAll('p.hint,label').forEach(el=>{
+      if(el.dataset.pdfed||!/CSV or Excel file/.test(el.textContent||''))return;
+      el.innerHTML=el.innerHTML.replace('CSV or Excel file','CSV, Excel or PDF file');el.dataset.pdfed='1';
+    });
+  };
+  const sweep=root=>{addPdf(root);fixWords(root);};
+  const start=()=>{
+    sweep(document);
+    new MutationObserver(ms=>{ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType===1)sweep(n);}));}).observe(document.documentElement,{childList:true,subtree:true});
+  };
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+})();
+
+/* ===== v4.26b: read a short month name in a sheet title =====
+   The app's own exports head each sheet "Aug 2026" and name the tab "Aug 26",
+   but the reader only knew the full month name, so every day landed in the
+   month that happened to be on screen. Short names are read now. */
+(function(){
+  const _mft=monthFromText;
+  monthFromText=function(t){
+    const got=_mft.apply(this,arguments);if(got)return got;
+    const m=String(t||'').match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?,?\s*'?(\d{4}|\d{2})\b/i);
+    if(!m)return'';
+    const i=PDF_MON.indexOf(m[1].toLowerCase().slice(0,3));if(i<0)return'';
+    let y=m[2];if(y.length===2)y='20'+y;
+    return y+'-'+pad(i+1);
+  };
+})();
+
+
+/* ===== v4.26c: a firm or unit written once at the top of a merged block =====
+   The allocation sheets, ours and the department's own, write the firm on the
+   first row of each block and leave the rest blank. Every row below used to be
+   skipped with "No firm given". Now the block's firm carries down. */
+saParse=function(sheets){
+  const out={rows:[],notes:[],ym:'',half:0};
+  sheets.forEach(sh=>{
+    const rows=sh.rows||[];
+    for(let i=0;i<Math.min(rows.length,6)&&!out.ym;i++){
+      const t=rows[i].map(c=>String(c==null?'':c)).join(' ');
+      const m=t.match(/(\d{1,2})\s*[-–]\s*(\d{1,2})\s*[\/\\]\s*([A-Za-z]{3})[A-Za-z]*\s*[\/\\]\s*(\d{4})/);
+      if(m&&MON3[m[3].toLowerCase()]){out.ym=m[4]+'-'+pad(MON3[m[3].toLowerCase()]);out.half=+m[1]===1||+m[1]<=halfDay(out.ym)?1:2;}
+    }
+    let mode='gs',cur='',curU='',col={no:0,name:1,notes:2,tel:3,x:4};
+    rows.forEach((r,i)=>{
+      const cells=r.map(c=>String(c==null?'':c).trim()),txt=cells.join(' ').trim();if(!txt)return;
+      if(/sub-?\s*specialt/i.test(txt)&&cells.filter(Boolean).length<=2){mode='sub';return;}
+      const fm=txt.match(/^firm\s*([1-4]|i{1,3}|iv)$/i);if(cells.filter(Boolean).length<=2&&fm){cur=SA_ROM[fm[1].toUpperCase()]||fm[1];return;}
+      if(cells.some(c=>/^name$/i.test(c))){cells.forEach((c,j)=>{const k=c.toLowerCase();if(k==='no.'||k==='no')col.no=j;else if(k==='name')col.name=j;else if(/^notes?$/.test(k))col.notes=j;else if(/^tel/.test(k))col.tel=j;else if(k==='firm'||k==='unit')col.x=j;});return;}
+      const name=cells[col.name]||'';if(!name||/^general surgery$/i.test(name)||/^#\s/.test(name))return;
+      if(!/\d/.test(cells[col.no]||'')&&!(cells[col.tel]||'').replace(/\D/g,''))return;
+      const neuro=/#/.test(name),clean=name.replace(/#/g,'').replace(/\s+/g,' ').trim();
+      let x=cells[col.x]||'';
+      /* a firm or unit is written once at the top of its block, so carry it down */
+      if(mode==='gs'){const g=String(x).match(/^(?:firm\s*)?([1-4]|i{1,3}|iv)$/i);if(g){cur=SA_ROM[g[1].toUpperCase()]||g[1];x=String(cur);}}
+      else{if(String(x).trim())curU=String(x).trim();else x=curU;}
+      out.rows.push({row:i+1,name:clean,neuro,notes:cells[col.notes]||'',tel:cells[col.tel]||'',kind:mode,firm:mode==='gs'?String(SA_ROM[x.toUpperCase()]||x||cur).replace(/\D/g,''):'',unit:mode==='sub'?x:''});
+    });
+  });
+  if(!out.ym)out.notes.push('Could not read the month from the title (expected “01-14 / Nov / 2026”). Using '+fmtYm(UI.sgYm||ymOf(todayStr()))+', first half.');
+  return out;
+};
 
 /*V45-JS-END*/
 init();
